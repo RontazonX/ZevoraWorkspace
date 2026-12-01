@@ -1,4 +1,4 @@
-# Zevora Management Workspace
+# Zevora Management Workspace 
 
 Platform internal monitoring pekerjaan, pembagian tugas, Quick Links Vault, pelacakan termin pembayaran, dan Client Progress Portal untuk 3 founder **Zevora**:
 
