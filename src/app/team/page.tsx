@@ -120,7 +120,7 @@ export default function TeamPage() {
                       </h2>
                       <span
                         className={cn(
-                          "mt-1 inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium",
+                          "mt-1 inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-medium",
                           pct >= 90
                             ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
                             : pct >= 65
@@ -139,7 +139,7 @@ export default function TeamPage() {
                     whileTap={TAP_TACTILE}
                     transition={SPRING_SNAPPY}
                     onClick={() => openEditProfile(founder)}
-                    className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+                    className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
                   >
                     <Pencil
                       className="w-4 h-4"
@@ -154,7 +154,7 @@ export default function TeamPage() {
                   {founder.specialties.map((spec) => (
                     <span
                       key={spec}
-                      className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-black/[0.04] dark:bg-white/[0.07] text-zinc-700 dark:text-zinc-300"
+                      className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-black/[0.04] dark:bg-white/[0.07] text-zinc-700 dark:text-zinc-300"
                     >
                       {spec}
                     </span>
@@ -162,7 +162,7 @@ export default function TeamPage() {
                 </div>
 
                 {/* Status harian */}
-                <div className="p-3 rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10">
+                <div className="p-3 rounded-lg bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10">
                   <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                     Status Harian
                   </p>
@@ -211,14 +211,14 @@ export default function TeamPage() {
                               whileTap={TAP_TACTILE}
                               transition={SPRING_SNAPPY}
                               onClick={() => openTaskDetail(task.id)}
-                              className="w-full text-left p-2.5 rounded-2xl bg-black/[0.02] hover:bg-black/[0.05] dark:bg-white/[0.03] dark:hover:bg-white/[0.07] flex items-center justify-between gap-2"
+                              className="w-full text-left p-2.5 rounded-lg bg-black/[0.02] hover:bg-black/[0.05] dark:bg-white/[0.03] dark:hover:bg-white/[0.07] flex items-center justify-between gap-2"
                             >
                               <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
                                 {task.title}
                               </span>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0",
+                                  "px-2 py-0.5 rounded-md text-[10px] font-medium shrink-0",
                                   statusMeta?.badgeClass
                                 )}
                               >
@@ -262,7 +262,7 @@ export default function TeamPage() {
                   aria-pressed={active}
                   onClick={() => setActivityActorFilter(item.id)}
                   className={cn(
-                    "min-h-[36px] px-3.5 rounded-full text-xs font-medium border",
+                    "min-h-[36px] px-3.5 rounded-lg text-xs font-medium border",
                     active
                       ? "bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white"
                       : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15"
@@ -356,7 +356,7 @@ export default function TeamPage() {
               value={dailyStatus}
               onChange={(e) => setDailyStatus(e.target.value)}
               placeholder="Sedang fokus mengerjakan apa hari ini..."
-              className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
             />
           </div>
 
@@ -374,7 +374,7 @@ export default function TeamPage() {
               max={60}
               value={capacity}
               onChange={(e) => setCapacity(Number(e.target.value) || 20)}
-              className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
+              className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
             />
           </div>
 
@@ -394,7 +394,7 @@ export default function TeamPage() {
                     aria-pressed={active}
                     onClick={() => toggleSpecialty(spec)}
                     className={cn(
-                      "min-h-[36px] px-3 rounded-full text-xs font-medium border",
+                      "min-h-[36px] px-3 rounded-lg text-xs font-medium border",
                       active
                         ? "bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white"
                         : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15"

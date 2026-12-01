@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -28,15 +28,14 @@ import {
   LoadingState,
 } from "@/components/ui/state-views";
 import { TaskBoard } from "@/components/tasks/task-board";
+import { ProjectPaymentsTab } from "@/components/finance/project-payments-tab";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
 import {
   ACCENT_DOT_MAP,
   LINK_CATEGORY_MAP,
-  PAYMENT_STATUS_MAP,
   PHASE_MAP,
   type LinkCategory,
   type MilestoneStatus,
-  type PaymentStatus,
   type ProjectPhase,
 } from "@/types/zevora";
 import { cn, formatCurrency, formatShortDate } from "@/lib/utils";
@@ -84,17 +83,18 @@ export default function ProjectHubPage() {
   const [linkNotes, setLinkNotes] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Payment termin form
-  const [payLabel, setPayLabel] = useState("");
-  const [payAmount, setPayAmount] = useState("");
-  const [payStatus, setPayStatus] = useState<PaymentStatus>("unpaid");
-  const [payDue, setPayDue] = useState("");
-  const [payNotes, setPayNotes] = useState("");
+  // Portal website preview draft
+  const [previewUrlDraft, setPreviewUrlDraft] = useState("");
+  const [previewSaved, setPreviewSaved] = useState(false);
 
   const project = useMemo(
     () => projects.find((p) => p.slug === params?.slug) || null,
     [projects, params?.slug]
   );
+
+  useEffect(() => {
+    setPreviewUrlDraft(project?.portal_preview_url ?? "");
+  }, [project?.id, project?.portal_preview_url]);
 
   const projectMilestones = useMemo(
     () =>
@@ -146,7 +146,6 @@ export default function ProjectHubPage() {
   const totalPaid = projectPayments
     .filter((p) => p.status === "paid")
     .reduce((s, p) => s + p.amount, 0);
-  const totalRemaining = Math.max(0, totalContract - totalPaid);
 
   const portalRelativeUrl = `/portal/${project.portal_token}`;
 
@@ -191,24 +190,19 @@ export default function ProjectHubPage() {
     setLinkNotes("");
   };
 
-  const handleAddPayment = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!payLabel.trim()) return;
-    const numericAmount = Number(payAmount.replace(/[^0-9.]/g, "")) || 0;
-    await createPayment({
-      project_id: project.id,
-      label: payLabel.trim(),
-      amount: numericAmount,
-      currency: "IDR",
-      status: payStatus,
-      due_date: payDue || null,
-      notes: payNotes.trim() || undefined,
+  const handleSavePortalPreviewUrl = async (rawUrl?: string) => {
+    const candidate = (rawUrl ?? previewUrlDraft).trim();
+    const normalized = candidate
+      ? /^https?:\/\//i.test(candidate)
+        ? candidate
+        : `https://${candidate}`
+      : null;
+    setPreviewUrlDraft(normalized ?? "");
+    await updateProject(project.id, {
+      portal_preview_url: normalized,
     });
-    setPayLabel("");
-    setPayAmount("");
-    setPayStatus("unpaid");
-    setPayDue("");
-    setPayNotes("");
+    setPreviewSaved(true);
+    setTimeout(() => setPreviewSaved(false), 1800);
   };
 
   return (
@@ -257,7 +251,7 @@ export default function ProjectHubPage() {
                   phase: e.target.value as ProjectPhase,
                 })
               }
-              className="min-h-[42px] px-3.5 rounded-full bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/15 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
+              className="min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/15 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
             >
               {(Object.keys(PHASE_MAP) as ProjectPhase[]).map((key) => (
                 <option key={key} value={key}>
@@ -371,7 +365,7 @@ export default function ProjectHubPage() {
                     return (
                       <li
                         key={ms.id}
-                        className="p-4 rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 space-y-2.5"
+                        className="p-4 rounded-lg bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 space-y-2.5"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div className="min-w-0">
@@ -399,7 +393,7 @@ export default function ProjectHubPage() {
                                   status: e.target.value as MilestoneStatus,
                                 })
                               }
-                              className="min-h-[36px] px-3 rounded-full text-xs font-medium bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/15 text-zinc-900 dark:text-zinc-100"
+                              className="min-h-[36px] px-3 rounded-lg text-xs font-medium bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/15 text-zinc-900 dark:text-zinc-100"
                             >
                               <option value="upcoming">Akan Datang</option>
                               <option value="active">Sedang Berjalan</option>
@@ -412,7 +406,7 @@ export default function ProjectHubPage() {
                               whileTap={TAP_TACTILE}
                               transition={SPRING_SNAPPY}
                               onClick={() => void deleteMilestone(ms.id)}
-                              className="w-9 h-9 inline-flex items-center justify-center rounded-full text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
+                              className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
                             >
                               <Trash2
                                 className="w-4 h-4"
@@ -447,7 +441,7 @@ export default function ProjectHubPage() {
                   value={msTitle}
                   onChange={(e) => setMsTitle(e.target.value)}
                   placeholder="Tambah milestone baru (contoh: Tahap Integrasi Payment)..."
-                  className="flex-1 min-h-[44px] px-3.5 rounded-full bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  className="flex-1 min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
                 />
                 <label htmlFor="ms-due-input" className="sr-only">
                   Target tanggal milestone
@@ -457,7 +451,7 @@ export default function ProjectHubPage() {
                   type="date"
                   value={msDue}
                   onChange={(e) => setMsDue(e.target.value)}
-                  className="min-h-[44px] px-3.5 rounded-full bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                  className="min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
                 />
                 <SpringButton type="submit" variant="primary">
                   Tambah
@@ -574,7 +568,7 @@ export default function ProjectHubPage() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300">
+                      <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300">
                         {LINK_CATEGORY_MAP[item.category]}
                       </span>
                       <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate">
@@ -614,7 +608,7 @@ export default function ProjectHubPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Buka ${item.label} di tab baru`}
-                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full bg-black/[0.05] hover:bg-black/10 dark:bg-white/[0.08] dark:hover:bg-white/15 text-zinc-800 dark:text-zinc-200"
+                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg bg-black/[0.05] hover:bg-black/10 dark:bg-white/[0.08] dark:hover:bg-white/15 text-zinc-800 dark:text-zinc-200"
                     >
                       <ExternalLink
                         className="w-4 h-4"
@@ -628,7 +622,7 @@ export default function ProjectHubPage() {
                       whileTap={TAP_TACTILE}
                       transition={SPRING_SNAPPY}
                       onClick={() => void deleteLink(item.id)}
-                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
+                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
                     >
                       <Trash2
                         className="w-4 h-4"
@@ -660,7 +654,7 @@ export default function ProjectHubPage() {
                   onChange={(e) =>
                     setLinkCategory(e.target.value as LinkCategory)
                   }
-                  className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
                 >
                   {(Object.keys(LINK_CATEGORY_MAP) as LinkCategory[]).map(
                     (cat) => (
@@ -686,7 +680,7 @@ export default function ProjectHubPage() {
                   value={linkLabel}
                   onChange={(e) => setLinkLabel(e.target.value)}
                   placeholder="Contoh: Staging Vercel Preview"
-                  className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
                 />
               </div>
 
@@ -704,7 +698,7 @@ export default function ProjectHubPage() {
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
                   placeholder="https://..."
-                  className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
                 />
               </div>
 
@@ -721,7 +715,7 @@ export default function ProjectHubPage() {
                   value={linkNotes}
                   onChange={(e) => setLinkNotes(e.target.value)}
                   placeholder="Branch aktif atau keterangan akses..."
-                  className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
                 />
               </div>
 
@@ -735,222 +729,20 @@ export default function ProjectHubPage() {
 
       {/* TAB 4: TERMIN & PEMBAYARAN */}
       {activeTab === "payments" && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <SurfaceCard className="p-5 space-y-1">
-              <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                Total Nilai Termin
-              </p>
-              <p className="text-xl font-bold tabular-nums tracking-[-0.02em] text-zinc-950 dark:text-white">
-                {formatCurrency(totalContract)}
-              </p>
-            </SurfaceCard>
-            <SurfaceCard className="p-5 space-y-1">
-              <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                Sudah Lunas
-              </p>
-              <p className="text-xl font-bold tabular-nums tracking-[-0.02em] text-emerald-700 dark:text-emerald-400">
-                {formatCurrency(totalPaid)}
-              </p>
-            </SurfaceCard>
-            <SurfaceCard className="p-5 space-y-1">
-              <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                Sisa Tagihan
-              </p>
-              <p className="text-xl font-bold tabular-nums tracking-[-0.02em] text-zinc-950 dark:text-white">
-                {formatCurrency(totalRemaining)}
-              </p>
-            </SurfaceCard>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 space-y-3">
-              {projectPayments.length === 0 ? (
-                <EmptyState
-                  title="Belum ada jadwal termin"
-                  description="Tambahkan DP, Termin 1, hingga Pelunasan untuk memantau arus kas proyek ini."
-                />
-              ) : (
-                projectPayments.map((pay) => (
-                  <SurfaceCard
-                    key={pay.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                          {pay.label}
-                        </h3>
-                        <span
-                          className={cn(
-                            "px-2.5 py-0.5 rounded-full text-[11px] font-medium",
-                            PAYMENT_STATUS_MAP[pay.status].badgeClass
-                          )}
-                        >
-                          {PAYMENT_STATUS_MAP[pay.status].label}
-                        </span>
-                      </div>
-                      <p className="text-base font-bold tabular-nums text-zinc-950 dark:text-white">
-                        {formatCurrency(pay.amount, pay.currency)}
-                      </p>
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                        Jatuh tempo: {formatShortDate(pay.due_date)}
-                        {pay.notes ? ` · ${pay.notes}` : ""}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <label htmlFor={`pay-stat-${pay.id}`} className="sr-only">
-                        Status pembayaran {pay.label}
-                      </label>
-                      <select
-                        id={`pay-stat-${pay.id}`}
-                        value={pay.status}
-                        onChange={(e) =>
-                          void updatePayment(pay.id, {
-                            status: e.target.value as PaymentStatus,
-                          })
-                        }
-                        className="min-h-[38px] px-3 rounded-full text-xs font-medium bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-zinc-900 dark:text-zinc-100"
-                      >
-                        <option value="unpaid">Belum Ditagih</option>
-                        <option value="invoiced">Menunggu Transfer</option>
-                        <option value="paid">Lunas</option>
-                      </select>
-
-                      <motion.button
-                        type="button"
-                        aria-label={`Hapus termin ${pay.label}`}
-                        whileTap={TAP_TACTILE}
-                        transition={SPRING_SNAPPY}
-                        onClick={() => void deletePayment(pay.id)}
-                        className="w-9 h-9 inline-flex items-center justify-center rounded-full text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
-                      >
-                        <Trash2
-                          className="w-4 h-4"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                      </motion.button>
-                    </div>
-                  </SurfaceCard>
-                ))
-              )}
-            </div>
-
-            <SurfaceCard className="lg:col-span-5 p-5 sm:p-6 h-fit space-y-4">
-              <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-                Tambah Termin Pembayaran
-              </h2>
-              <form onSubmit={handleAddPayment} className="space-y-3.5">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="pay-label"
-                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                  >
-                    Nama Termin
-                  </label>
-                  <input
-                    id="pay-label"
-                    type="text"
-                    required
-                    value={payLabel}
-                    onChange={(e) => setPayLabel(e.target.value)}
-                    placeholder="Contoh: DP 30%, Termin 1, atau Pelunasan"
-                    className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="pay-amount"
-                      className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                    >
-                      Nominal (IDR)
-                    </label>
-                    <input
-                      id="pay-amount"
-                      type="number"
-                      min={0}
-                      step={50000}
-                      required
-                      value={payAmount}
-                      onChange={(e) => setPayAmount(e.target.value)}
-                      placeholder="5000000"
-                      className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="pay-status"
-                      className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                    >
-                      Status Awal
-                    </label>
-                    <select
-                      id="pay-status"
-                      value={payStatus}
-                      onChange={(e) =>
-                        setPayStatus(e.target.value as PaymentStatus)
-                      }
-                      className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-                    >
-                      <option value="unpaid">Belum Ditagih</option>
-                      <option value="invoiced">Menunggu Transfer</option>
-                      <option value="paid">Lunas</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="pay-due"
-                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                  >
-                    Jatuh Tempo
-                  </label>
-                  <input
-                    id="pay-due"
-                    type="date"
-                    value={payDue}
-                    onChange={(e) => setPayDue(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="pay-notes"
-                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                  >
-                    Catatan (Opsional)
-                  </label>
-                  <input
-                    id="pay-notes"
-                    type="text"
-                    value={payNotes}
-                    onChange={(e) => setPayNotes(e.target.value)}
-                    placeholder="Nomor invoice atau syarat pencairan..."
-                    className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
-                  />
-                </div>
-
-                <SpringButton type="submit" variant="primary" className="w-full">
-                  Simpan Termin
-                </SpringButton>
-              </form>
-            </SurfaceCard>
-          </div>
-        </div>
+        <ProjectPaymentsTab
+          project={project}
+          projectPayments={projectPayments}
+          createPayment={createPayment}
+          updatePayment={updatePayment}
+          deletePayment={deletePayment}
+        />
       )}
 
       {/* TAB 5: CLIENT PROGRESS PORTAL */}
       {activeTab === "portal" && (
         <SurfaceCard className="p-6 max-w-2xl space-y-5">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] flex items-center justify-center shrink-0">
               <Globe className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -966,7 +758,7 @@ export default function ProjectHubPage() {
           </div>
 
           <div className="space-y-3 pt-2 border-t border-black/5 dark:border-white/10">
-            <label className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-black/[0.025] dark:bg-white/[0.035]">
+            <label className="flex items-center justify-between gap-4 p-4 rounded-lg bg-black/[0.025] dark:bg-white/[0.035]">
               <div>
                 <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
                   Aktifkan Portal Client
@@ -989,13 +781,13 @@ export default function ProjectHubPage() {
               />
             </label>
 
-            <label className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-black/[0.025] dark:bg-white/[0.035]">
+            <label className="flex items-center justify-between gap-4 p-4 rounded-lg bg-black/[0.025] dark:bg-white/[0.035]">
               <div>
                 <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
                   Tampilkan Status Termin di Portal
                 </p>
                 <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                  Menampilkan daftar termin dan status pembayaran kepada client.
+                  Menampilkan daftar termin, invoice, dan sisa kekurangan pembayaran kepada client.
                 </p>
               </div>
               <input
@@ -1010,6 +802,109 @@ export default function ProjectHubPage() {
                 className="w-5 h-5 accent-[#0071E3]"
               />
             </label>
+
+            <label className="flex items-center justify-between gap-4 p-4 rounded-lg bg-black/[0.025] dark:bg-white/[0.035]">
+              <div>
+                <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                  Izinkan Preview Website di Portal
+                </p>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                  Jika diaktifkan, client dapat melihat pratinjau langsung website (staging/production) di halaman portal.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={Boolean(project.show_preview_in_portal)}
+                onChange={(e) =>
+                  void updateProject(project.id, {
+                    show_preview_in_portal: e.target.checked,
+                  })
+                }
+                className="w-5 h-5 accent-[#0071E3]"
+              />
+            </label>
+
+            {project.show_preview_in_portal && (
+              <div className="rounded-lg bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 p-4 space-y-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="portal-preview-url"
+                    className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+                  >
+                    URL Preview Website untuk Client
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      id="portal-preview-url"
+                      type="url"
+                      value={previewUrlDraft}
+                      onChange={(e) => setPreviewUrlDraft(e.target.value)}
+                      placeholder="https://staging-client.vercel.app"
+                      className="flex-1 min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                    />
+                    <SpringButton
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void handleSavePortalPreviewUrl()}
+                      className="min-h-[42px] shrink-0"
+                    >
+                      {previewSaved ? (
+                        <>
+                          <Check
+                            className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          Tersimpan
+                        </>
+                      ) : (
+                        "Simpan URL"
+                      )}
+                    </SpringButton>
+                  </div>
+                </div>
+
+                {projectLinks.some(
+                  (l) => l.category === "staging" || l.category === "production"
+                ) && (
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                      Pilih cepat dari Vault Tautan:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {projectLinks
+                        .filter(
+                          (l) =>
+                            l.category === "staging" ||
+                            l.category === "production"
+                        )
+                        .map((link) => (
+                          <button
+                            key={link.id}
+                            type="button"
+                            onClick={() =>
+                              void handleSavePortalPreviewUrl(link.url)
+                            }
+                            className={cn(
+                              "px-2.5 py-1 rounded-md text-xs font-medium border transition-colors",
+                              previewUrlDraft.trim() === link.url.trim()
+                                ? "bg-[#0071E3]/10 border-[#0071E3]/30 text-[#0071E3] dark:text-[#0A84FF]"
+                                : "bg-white/80 dark:bg-zinc-950/80 border-black/10 dark:border-white/15 text-zinc-700 dark:text-zinc-300 hover:bg-black/5 dark:hover:bg-white/10"
+                            )}
+                          >
+                            {LINK_CATEGORY_MAP[link.category]}: {link.label}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Jika dikosongkan, portal otomatis memakai tautan Staging atau Production pertama dari Vault Tautan proyek ini (jika ada).
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -1017,7 +912,7 @@ export default function ProjectHubPage() {
               Tautan Portal Khusus Client
             </span>
             <div className="flex flex-col sm:flex-row gap-2">
-              <code className="flex-1 min-h-[44px] px-4 rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 text-xs flex items-center text-zinc-800 dark:text-zinc-200 overflow-x-auto">
+              <code className="flex-1 min-h-[44px] px-4 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 text-xs flex items-center text-zinc-800 dark:text-zinc-200 overflow-x-auto">
                 {portalRelativeUrl}
               </code>
               <SpringButton
@@ -1045,7 +940,7 @@ export default function ProjectHubPage() {
               <Link
                 href={portalRelativeUrl}
                 target="_blank"
-                className="min-h-[44px] px-4 rounded-full bg-[#0071E3] hover:bg-[#0062C4] text-white text-sm font-medium inline-flex items-center justify-center gap-1.5"
+                className="min-h-[44px] px-4 rounded-lg bg-[#0071E3] hover:bg-[#0062C4] text-white text-sm font-medium inline-flex items-center justify-center gap-1.5"
               >
                 Pratinjau
                 <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />

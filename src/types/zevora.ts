@@ -40,6 +40,26 @@ export type LinkCategory =
 
 export type PaymentStatus = "unpaid" | "invoiced" | "paid";
 
+export type FinanceTransactionType = "income" | "expense";
+
+export type FinanceCategory =
+  | "server_cloud"
+  | "tools_saas"
+  | "team_payout"
+  | "operations"
+  | "marketing"
+  | "client_payment"
+  | "other";
+
+export type FinanceTransactionStatus = "completed" | "pending";
+
+export type CalendarEventLevel =
+  | "primary"
+  | "danger"
+  | "success"
+  | "warning"
+  | "info";
+
 export type ActivityEntityType =
   | "project"
   | "milestone"
@@ -72,6 +92,8 @@ export interface Project {
   portal_token: string;
   portal_enabled: boolean;
   show_payments_in_portal: boolean;
+  show_preview_in_portal: boolean;
+  portal_preview_url: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -137,6 +159,13 @@ export interface ProjectLink {
   created_at: string;
 }
 
+export interface InvoiceLineItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+}
+
 export interface ProjectPayment {
   id: string;
   project_id: string;
@@ -148,6 +177,43 @@ export interface ProjectPayment {
   paid_at: string | null;
   invoice_url: string | null;
   notes: string | null;
+  invoice_number?: string | null;
+  line_items?: InvoiceLineItem[];
+  discount_amount?: number;
+  tax_percent?: number;
+  payment_instructions?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FinanceTransaction {
+  id: string;
+  project_id: string | null;
+  founder_id: string | null;
+  type: FinanceTransactionType;
+  category: FinanceCategory;
+  title: string;
+  amount: number;
+  currency: string;
+  transaction_date: string;
+  status: FinanceTransactionStatus;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  project_id: string | null;
+  title: string;
+  level: CalendarEventLevel;
+  start_date: string;
+  end_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  notes: string | null;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -172,6 +238,8 @@ export interface WorkspaceDataset {
   comments: TaskComment[];
   links: ProjectLink[];
   payments: ProjectPayment[];
+  transactions: FinanceTransaction[];
+  events: CalendarEvent[];
   activities: ActivityLog[];
 }
 
@@ -334,6 +402,58 @@ export const LINK_CATEGORY_MAP: Record<LinkCategory, string> = {
   other: "Lainnya",
 };
 
+export const CALENDAR_LEVEL_MAP: Record<
+  CalendarEventLevel,
+  {
+    label: string;
+    barClass: string;
+    chipClass: string;
+    dotClass: string;
+    textClass: string;
+  }
+> = {
+  primary: {
+    label: "Meeting / Utama",
+    barClass: "bg-[#0071E3] dark:bg-[#0A84FF]",
+    chipClass:
+      "border border-blue-200/80 bg-blue-50/90 hover:bg-blue-100/80 dark:border-blue-500/25 dark:bg-blue-500/15 dark:hover:bg-blue-500/25",
+    dotClass: "bg-[#0071E3] dark:bg-[#0A84FF]",
+    textClass: "text-blue-800 dark:text-blue-300",
+  },
+  danger: {
+    label: "Deadline / Kritis",
+    barClass: "bg-red-600 dark:bg-red-500",
+    chipClass:
+      "border border-red-200/80 bg-red-50/90 hover:bg-red-100/80 dark:border-red-500/25 dark:bg-red-500/15 dark:hover:bg-red-500/25",
+    dotClass: "bg-red-600 dark:bg-red-400",
+    textClass: "text-red-800 dark:text-red-300",
+  },
+  success: {
+    label: "Demo / Rilis",
+    barClass: "bg-emerald-600 dark:bg-emerald-500",
+    chipClass:
+      "border border-emerald-200/80 bg-emerald-50/90 hover:bg-emerald-100/80 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25",
+    dotClass: "bg-emerald-600 dark:bg-emerald-400",
+    textClass: "text-emerald-800 dark:text-emerald-300",
+  },
+  warning: {
+    label: "Review / Sprint",
+    barClass: "bg-amber-500 dark:bg-amber-400",
+    chipClass:
+      "border border-amber-200/80 bg-amber-50/90 hover:bg-amber-100/80 dark:border-amber-500/25 dark:bg-amber-500/15 dark:hover:bg-amber-500/25",
+    dotClass: "bg-amber-500 dark:bg-amber-400",
+    textClass: "text-amber-900 dark:text-amber-300",
+  },
+  info: {
+    label: "Internal / Catatan",
+    barClass: "bg-purple-600 dark:bg-purple-400",
+    chipClass:
+      "border border-purple-200/80 bg-purple-50/90 hover:bg-purple-100/80 dark:border-purple-500/25 dark:bg-purple-500/15 dark:hover:bg-purple-500/25",
+    dotClass: "bg-purple-600 dark:bg-purple-400",
+    textClass: "text-purple-800 dark:text-purple-300",
+  },
+};
+
 export const COMMON_TAGS = [
   "Frontend",
   "Backend",
@@ -354,3 +474,63 @@ export const COMMON_SPECIALTIES = [
   "DevOps",
   "Client Lead",
 ];
+
+export const FINANCE_CATEGORY_MAP: Record<
+  FinanceCategory,
+  {
+    label: string;
+    dotClass: string;
+    barClass: string;
+    badgeClass: string;
+  }
+> = {
+  server_cloud: {
+    label: "Server & Cloud",
+    dotClass: "bg-[#0071E3] dark:bg-[#0A84FF]",
+    barClass: "bg-[#0071E3] dark:bg-[#0A84FF]",
+    badgeClass:
+      "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300",
+  },
+  tools_saas: {
+    label: "Tools & SaaS",
+    dotClass: "bg-sky-500 dark:bg-sky-400",
+    barClass: "bg-sky-500 dark:bg-sky-400",
+    badgeClass:
+      "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+  },
+  team_payout: {
+    label: "Alokasi Tim",
+    dotClass: "bg-purple-600 dark:bg-purple-400",
+    barClass: "bg-purple-600 dark:bg-purple-400",
+    badgeClass:
+      "bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
+  },
+  operations: {
+    label: "Operasional",
+    dotClass: "bg-amber-500 dark:bg-amber-400",
+    barClass: "bg-amber-500 dark:bg-amber-400",
+    badgeClass:
+      "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+  },
+  marketing: {
+    label: "Marketing",
+    dotClass: "bg-pink-500 dark:bg-pink-400",
+    barClass: "bg-pink-500 dark:bg-pink-400",
+    badgeClass:
+      "bg-pink-50 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300",
+  },
+  client_payment: {
+    label: "Pembayaran Client",
+    dotClass: "bg-emerald-600 dark:bg-emerald-400",
+    barClass: "bg-emerald-600 dark:bg-emerald-400",
+    badgeClass:
+      "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+  },
+  other: {
+    label: "Lainnya",
+    dotClass: "bg-zinc-400 dark:bg-zinc-500",
+    barClass: "bg-zinc-400 dark:bg-zinc-500",
+    badgeClass:
+      "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  },
+};

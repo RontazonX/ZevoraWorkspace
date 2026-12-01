@@ -137,7 +137,7 @@ export function CreateTaskSheet() {
           {formError && (
             <p
               role="alert"
-              className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 px-3.5 py-2.5 rounded-2xl"
+              className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 px-3.5 py-2.5 rounded-lg"
             >
               {formError}
             </p>
@@ -158,7 +158,7 @@ export function CreateTaskSheet() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Integrasi endpoint autentikasi dan halaman profil"
-              className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
             />
           </div>
 
@@ -175,7 +175,7 @@ export function CreateTaskSheet() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Detail singkat agar anggota tim lain langsung paham konteksnya..."
-              className="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
             />
           </div>
 
@@ -194,7 +194,7 @@ export function CreateTaskSheet() {
                   setProjectId(e.target.value);
                   setMilestoneId("");
                 }}
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -215,7 +215,7 @@ export function CreateTaskSheet() {
                 id="task-assignee"
                 value={assigneeId}
                 onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               >
                 <option value="">Belum ditugaskan</option>
                 {profiles.map((founder) => (
@@ -239,7 +239,7 @@ export function CreateTaskSheet() {
                 id="task-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               >
                 {TASK_STATUS_LIST.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -260,7 +260,7 @@ export function CreateTaskSheet() {
                 id="task-priority"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               >
                 {(Object.keys(PRIORITY_MAP) as TaskPriority[]).map((key) => (
                   <option key={key} value={key}>
@@ -282,7 +282,7 @@ export function CreateTaskSheet() {
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               />
             </div>
           </div>
@@ -299,7 +299,7 @@ export function CreateTaskSheet() {
                 id="task-milestone"
                 value={milestoneId}
                 onChange={(e) => setMilestoneId(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               >
                 <option value="">Tanpa milestone</option>
                 {projectMilestones.map((ms) => (
@@ -324,7 +324,7 @@ export function CreateTaskSheet() {
                     aria-pressed={effortPoints === pts}
                     onClick={() => setEffortPoints(pts)}
                     className={cn(
-                      "min-h-[40px] min-w-[40px] px-2.5 rounded-full text-xs font-semibold tabular-nums border",
+                      "min-h-[40px] min-w-[40px] px-2.5 rounded-md text-xs font-semibold tabular-nums border",
                       effortPoints === pts
                         ? "bg-[#0071E3] text-white border-[#0071E3] dark:bg-[#0A84FF] dark:border-[#0A84FF]"
                         : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15"
@@ -353,7 +353,7 @@ export function CreateTaskSheet() {
                     aria-pressed={active}
                     onClick={() => toggleTag(tag)}
                     className={cn(
-                      "min-h-[36px] px-3 rounded-full text-xs font-medium border",
+                      "min-h-[36px] px-3 rounded-md text-xs font-medium border",
                       active
                         ? "bg-zinc-950 text-white border-zinc-950 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100"
                         : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15"
@@ -366,7 +366,7 @@ export function CreateTaskSheet() {
             </div>
           </fieldset>
 
-          <label className="flex items-center gap-3 p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/10">
+          <label className="flex items-center gap-3 p-3 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/10">
             <input
               type="checkbox"
               checked={isClientVisible}

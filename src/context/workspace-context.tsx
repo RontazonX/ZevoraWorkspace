@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -18,6 +19,13 @@ import type {
   AccentColor,
   ActivityEntityType,
   ActivityLog,
+  CalendarEvent,
+  CalendarEventLevel,
+  FinanceCategory,
+  FinanceTransaction,
+  FinanceTransactionStatus,
+  FinanceTransactionType,
+  InvoiceLineItem,
   LinkCategory,
   Milestone,
   MilestoneStatus,
@@ -36,7 +44,168 @@ import type {
 } from "@/types/zevora";
 
 const LOCAL_STORAGE_KEY = "zevora-workspace-v1";
+const LOCAL_EVENTS_FALLBACK_KEY = "zevora-calendar-events-v1";
+const LOCAL_TRANSACTIONS_FALLBACK_KEY = "zevora-finance-transactions-v1";
+const LOCAL_PORTAL_PREVIEW_FALLBACK_KEY = "zevora-portal-preview-fallback-v1";
+const LOCAL_INVOICE_DETAILS_FALLBACK_KEY = "zevora-invoice-details-v1";
 const ACTIVE_USER_KEY = "zevora-active-founder-v1";
+
+type InvoiceDetailsFallbackEntry = {
+  invoice_number?: string | null;
+  line_items?: InvoiceLineItem[];
+  discount_amount?: number;
+  tax_percent?: number;
+  payment_instructions?: string | null;
+};
+
+function readInvoiceDetailsFallback(): Record<
+  string,
+  InvoiceDetailsFallbackEntry
+> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_INVOICE_DETAILS_FALLBACK_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, InvoiceDetailsFallbackEntry>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeInvoiceDetailsFallback(
+  next: Record<string, InvoiceDetailsFallbackEntry>
+) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      LOCAL_INVOICE_DETAILS_FALLBACK_KEY,
+      JSON.stringify(next)
+    );
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+}
+
+function isMissingInvoiceColumnError(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  const msg = (err.message ?? "").toLowerCase();
+  return (
+    err.code === "42703" ||
+    msg.includes("invoice_number") ||
+    msg.includes("line_items") ||
+    msg.includes("discount_amount") ||
+    msg.includes("tax_percent") ||
+    msg.includes("payment_instructions") ||
+    msg.includes("schema cache")
+  );
+}
+
+function sanitizeInvoiceLineItems(raw: unknown): InvoiceLineItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item): item is InvoiceLineItem =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as InvoiceLineItem).description === "string"
+    )
+    .map((item, idx) => ({
+      id: item.id || `li-${idx}`,
+      description: item.description,
+      quantity:
+        Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0
+          ? Number(item.quantity)
+          : 1,
+      unit_price:
+        Number.isFinite(Number(item.unit_price)) && Number(item.unit_price) >= 0
+          ? Number(item.unit_price)
+          : 0,
+    }));
+}
+
+function normalizePayment(
+  item: ProjectPayment,
+  fallbackMap: Record<string, InvoiceDetailsFallbackEntry>
+): ProjectPayment {
+  const fb = fallbackMap[item.id];
+  const rawItems =
+    Array.isArray(item.line_items) && item.line_items.length > 0
+      ? item.line_items
+      : (fb?.line_items ?? item.line_items ?? []);
+
+  return {
+    ...item,
+    amount: Number(item.amount),
+    invoice_number:
+      item.invoice_number !== undefined
+        ? item.invoice_number
+        : (fb?.invoice_number ?? null),
+    line_items: sanitizeInvoiceLineItems(rawItems),
+    discount_amount:
+      item.discount_amount !== undefined
+        ? Number(item.discount_amount) || 0
+        : (fb?.discount_amount ?? 0),
+    tax_percent:
+      item.tax_percent !== undefined
+        ? Number(item.tax_percent) || 0
+        : (fb?.tax_percent ?? 0),
+    payment_instructions:
+      item.payment_instructions !== undefined
+        ? item.payment_instructions
+        : (fb?.payment_instructions ?? null),
+  };
+}
+
+type PortalPreviewFallbackEntry = {
+  show_preview_in_portal: boolean;
+  portal_preview_url: string | null;
+};
+
+function readPortalPreviewFallback(): Record<string, PortalPreviewFallbackEntry> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PORTAL_PREVIEW_FALLBACK_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, PortalPreviewFallbackEntry>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writePortalPreviewFallback(
+  next: Record<string, PortalPreviewFallbackEntry>
+) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      LOCAL_PORTAL_PREVIEW_FALLBACK_KEY,
+      JSON.stringify(next)
+    );
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+}
+
+function isMissingPortalPreviewColumnError(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  const msg = (err.message ?? "").toLowerCase();
+  return (
+    err.code === "42703" ||
+    msg.includes("show_preview_in_portal") ||
+    msg.includes("portal_preview_url") ||
+    msg.includes("schema cache")
+  );
+}
 
 export interface CreateProjectInput {
   name: string;
@@ -87,6 +256,35 @@ export interface CreatePaymentInput {
   due_date?: string | null;
   invoice_url?: string | null;
   notes?: string;
+  invoice_number?: string | null;
+  line_items?: InvoiceLineItem[];
+  discount_amount?: number;
+  tax_percent?: number;
+  payment_instructions?: string | null;
+}
+
+export interface CreateCalendarEventInput {
+  project_id?: string | null;
+  title: string;
+  level: CalendarEventLevel;
+  start_date: string;
+  end_date: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  notes?: string;
+}
+
+export interface CreateFinanceTransactionInput {
+  project_id?: string | null;
+  founder_id?: string | null;
+  type: FinanceTransactionType;
+  category: FinanceCategory;
+  title: string;
+  amount: number;
+  currency?: string;
+  transaction_date: string;
+  status?: FinanceTransactionStatus;
+  notes?: string;
 }
 
 interface WorkspaceContextValue {
@@ -106,6 +304,8 @@ interface WorkspaceContextValue {
   comments: TaskComment[];
   links: ProjectLink[];
   payments: ProjectPayment[];
+  transactions: FinanceTransaction[];
+  events: CalendarEvent[];
   activities: ActivityLog[];
 
   // Global overlays state
@@ -160,6 +360,22 @@ interface WorkspaceContextValue {
   updatePayment: (paymentId: string, patch: Partial<ProjectPayment>) => Promise<void>;
   deletePayment: (paymentId: string) => Promise<void>;
 
+  createTransaction: (
+    input: CreateFinanceTransactionInput
+  ) => Promise<FinanceTransaction>;
+  updateTransaction: (
+    transactionId: string,
+    patch: Partial<FinanceTransaction>
+  ) => Promise<void>;
+  deleteTransaction: (transactionId: string) => Promise<void>;
+
+  createCalendarEvent: (input: CreateCalendarEventInput) => Promise<CalendarEvent>;
+  updateCalendarEvent: (
+    eventId: string,
+    patch: Partial<CalendarEvent>
+  ) => Promise<void>;
+  deleteCalendarEvent: (eventId: string) => Promise<void>;
+
   updateProfile: (profileId: string, patch: Partial<Profile>) => Promise<void>;
 
   // Local mode utilities
@@ -184,6 +400,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const eventsTableReadyRef = useRef<boolean>(false);
+  const transactionsTableReadyRef = useRef<boolean>(false);
 
   // Global overlays
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -220,7 +438,30 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         if (raw) {
           const parsed = JSON.parse(raw) as WorkspaceDataset;
           if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-            setDataset(parsed);
+            const previewFallback = readPortalPreviewFallback();
+            const invoiceFallback = readInvoiceDetailsFallback();
+            const normalizedProjects = (parsed.projects ?? []).map((p) => ({
+              ...p,
+              show_preview_in_portal:
+                typeof p.show_preview_in_portal === "boolean"
+                  ? p.show_preview_in_portal
+                  : (previewFallback[p.id]?.show_preview_in_portal ?? false),
+              portal_preview_url:
+                p.portal_preview_url !== undefined
+                  ? p.portal_preview_url
+                  : (previewFallback[p.id]?.portal_preview_url ?? null),
+            }));
+            setDataset({
+              ...parsed,
+              projects: normalizedProjects,
+              payments: (parsed.payments ?? []).map((pay) =>
+                normalizePayment(pay, invoiceFallback)
+              ),
+              transactions: Array.isArray(parsed.transactions)
+                ? parsed.transactions
+                : [],
+              events: Array.isArray(parsed.events) ? parsed.events : [],
+            });
           } else {
             const starter = createStarterWorkspaceDataset();
             setDataset(starter);
@@ -271,6 +512,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         linksRes,
         paymentsRes,
         activitiesRes,
+        eventsRes,
+        transactionsRes,
       ] = await Promise.all([
         supabase.from("profiles").select("*").order("full_name"),
         supabase.from("projects").select("*").order("created_at", { ascending: false }),
@@ -285,6 +528,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           .select("*")
           .order("created_at", { ascending: false })
           .limit(100),
+        supabase.from("calendar_events").select("*").order("start_date"),
+        supabase
+          .from("finance_transactions")
+          .select("*")
+          .order("transaction_date", { ascending: false }),
       ]);
 
       const firstErr =
@@ -302,19 +550,87 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         throw new Error(firstErr.message);
       }
 
+      let loadedEvents: CalendarEvent[] = [];
+      if (!eventsRes.error) {
+        eventsTableReadyRef.current = true;
+        loadedEvents = (eventsRes.data ?? []) as CalendarEvent[];
+      } else {
+        eventsTableReadyRef.current = false;
+        try {
+          const fallbackRaw = window.localStorage.getItem(
+            LOCAL_EVENTS_FALLBACK_KEY
+          );
+          if (fallbackRaw) {
+            const parsedFallback = JSON.parse(fallbackRaw);
+            if (Array.isArray(parsedFallback)) {
+              loadedEvents = parsedFallback as CalendarEvent[];
+            }
+          }
+        } catch {
+          loadedEvents = [];
+        }
+      }
+
+      let loadedTransactions: FinanceTransaction[] = [];
+      if (!transactionsRes.error) {
+        transactionsTableReadyRef.current = true;
+        loadedTransactions = (
+          (transactionsRes.data ?? []) as FinanceTransaction[]
+        ).map((item) => ({
+          ...item,
+          amount: Number(item.amount),
+        }));
+      } else {
+        transactionsTableReadyRef.current = false;
+        try {
+          const fallbackRaw = window.localStorage.getItem(
+            LOCAL_TRANSACTIONS_FALLBACK_KEY
+          );
+          if (fallbackRaw) {
+            const parsedFallback = JSON.parse(fallbackRaw);
+            if (Array.isArray(parsedFallback)) {
+              loadedTransactions = (
+                parsedFallback as FinanceTransaction[]
+              ).map((item) => ({
+                ...item,
+                amount: Number(item.amount),
+              }));
+            }
+          }
+        } catch {
+          loadedTransactions = [];
+        }
+      }
+
       const loadedProfiles = (profilesRes.data ?? []) as Profile[];
+      const previewFallback = readPortalPreviewFallback();
+      const invoiceFallback = readInvoiceDetailsFallback();
+      const loadedProjects = ((projectsRes.data ?? []) as Project[]).map(
+        (p) => ({
+          ...p,
+          show_preview_in_portal:
+            typeof p.show_preview_in_portal === "boolean"
+              ? p.show_preview_in_portal
+              : (previewFallback[p.id]?.show_preview_in_portal ?? false),
+          portal_preview_url:
+            p.portal_preview_url !== undefined
+              ? p.portal_preview_url
+              : (previewFallback[p.id]?.portal_preview_url ?? null),
+        })
+      );
       setDataset({
         profiles: loadedProfiles,
-        projects: (projectsRes.data ?? []) as Project[],
+        projects: loadedProjects,
         milestones: (milestonesRes.data ?? []) as Milestone[],
         tasks: (tasksRes.data ?? []) as Task[],
         subtasks: (subtasksRes.data ?? []) as TaskSubtask[],
         comments: (commentsRes.data ?? []) as TaskComment[],
         links: (linksRes.data ?? []) as ProjectLink[],
-        payments: ((paymentsRes.data ?? []) as ProjectPayment[]).map((item) => ({
-          ...item,
-          amount: Number(item.amount),
-        })),
+        payments: ((paymentsRes.data ?? []) as ProjectPayment[]).map((item) =>
+          normalizePayment(item, invoiceFallback)
+        ),
+        transactions: loadedTransactions,
+        events: loadedEvents,
         activities: (activitiesRes.data ?? []) as ActivityLog[],
       });
 
@@ -385,6 +701,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "activity_logs" },
+        () => {
+          void loadWorkspace();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "calendar_events" },
+        () => {
+          void loadWorkspace();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "finance_transactions" },
         () => {
           void loadWorkspace();
         }
@@ -506,6 +836,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         portal_token: generatePortalToken(),
         portal_enabled: false,
         show_payments_in_portal: false,
+        show_preview_in_portal: false,
+        portal_preview_url: null,
         created_at: now,
         updated_at: now,
       };
@@ -518,7 +850,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("projects").insert(project);
+          const { error: insertErr } = await supabase
+            .from("projects")
+            .insert(project);
+          if (insertErr && isMissingPortalPreviewColumnError(insertErr)) {
+            const {
+              show_preview_in_portal: _ignoreShow,
+              portal_preview_url: _ignoreUrl,
+              ...baseProject
+            } = project;
+            await supabase.from("projects").insert(baseProject);
+          }
         }
       }
 
@@ -536,6 +878,28 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const updateProject = useCallback(
     async (projectId: string, patch: Partial<Project>) => {
       const now = new Date().toISOString();
+      if (
+        patch.show_preview_in_portal !== undefined ||
+        patch.portal_preview_url !== undefined
+      ) {
+        const fallback = readPortalPreviewFallback();
+        const existing = dataset.projects.find((p) => p.id === projectId);
+        fallback[projectId] = {
+          show_preview_in_portal:
+            patch.show_preview_in_portal ??
+            fallback[projectId]?.show_preview_in_portal ??
+            existing?.show_preview_in_portal ??
+            false,
+          portal_preview_url:
+            patch.portal_preview_url !== undefined
+              ? patch.portal_preview_url
+              : (fallback[projectId]?.portal_preview_url ??
+                existing?.portal_preview_url ??
+                null),
+        };
+        writePortalPreviewFallback(fallback);
+      }
+
       mutateDataset((prev) => ({
         ...prev,
         projects: prev.projects.map((p) =>
@@ -546,11 +910,28 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("projects").update(patch).eq("id", projectId);
+          const { error: updateErr } = await supabase
+            .from("projects")
+            .update(patch)
+            .eq("id", projectId);
+
+          if (updateErr && isMissingPortalPreviewColumnError(updateErr)) {
+            const {
+              show_preview_in_portal: _ignoreShow,
+              portal_preview_url: _ignoreUrl,
+              ...basePatch
+            } = patch;
+            if (Object.keys(basePatch).length > 0) {
+              await supabase
+                .from("projects")
+                .update(basePatch)
+                .eq("id", projectId);
+            }
+          }
         }
       }
     },
-    [mode, mutateDataset]
+    [dataset.projects, mode, mutateDataset]
   );
 
   const deleteProject = useCallback(
@@ -569,6 +950,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           comments: prev.comments.filter((c) => !removedTaskIds.has(c.task_id)),
           links: prev.links.filter((l) => l.project_id !== projectId),
           payments: prev.payments.filter((pay) => pay.project_id !== projectId),
+          events: prev.events.filter((ev) => ev.project_id !== projectId),
           activities: prev.activities.filter((a) => a.project_id !== projectId),
         };
       });
@@ -991,6 +1373,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const createPayment = useCallback(
     async (input: CreatePaymentInput) => {
       const now = new Date().toISOString();
+      const cleanLineItems = sanitizeInvoiceLineItems(input.line_items ?? []);
       const payment: ProjectPayment = {
         id: generateId(),
         project_id: input.project_id,
@@ -1002,9 +1385,24 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         paid_at: input.status === "paid" ? now : null,
         invoice_url: input.invoice_url?.trim() || null,
         notes: input.notes?.trim() || null,
+        invoice_number: input.invoice_number?.trim() || null,
+        line_items: cleanLineItems,
+        discount_amount: Math.max(0, Number(input.discount_amount) || 0),
+        tax_percent: Math.min(100, Math.max(0, Number(input.tax_percent) || 0)),
+        payment_instructions: input.payment_instructions?.trim() || null,
         created_at: now,
         updated_at: now,
       };
+
+      const invoiceFallback = readInvoiceDetailsFallback();
+      invoiceFallback[payment.id] = {
+        invoice_number: payment.invoice_number,
+        line_items: payment.line_items,
+        discount_amount: payment.discount_amount,
+        tax_percent: payment.tax_percent,
+        payment_instructions: payment.payment_instructions,
+      };
+      writeInvoiceDetailsFallback(invoiceFallback);
 
       mutateDataset((prev) => ({
         ...prev,
@@ -1014,7 +1412,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("project_payments").insert(payment);
+          const { error: insertErr } = await supabase
+            .from("project_payments")
+            .insert(payment);
+          if (insertErr && isMissingInvoiceColumnError(insertErr)) {
+            const {
+              invoice_number: _invNum,
+              line_items: _items,
+              discount_amount: _disc,
+              tax_percent: _tax,
+              payment_instructions: _instr,
+              ...basePayment
+            } = payment;
+            await supabase.from("project_payments").insert(basePayment);
+          }
         }
       }
 
@@ -1037,10 +1448,55 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         updated_at: now,
       };
 
+      if (patch.line_items !== undefined) {
+        computedPatch.line_items = sanitizeInvoiceLineItems(patch.line_items);
+      }
+
       if (patch.status === "paid" && existing?.status !== "paid") {
         computedPatch.paid_at = now;
       } else if (patch.status && patch.status !== "paid") {
         computedPatch.paid_at = null;
+      }
+
+      if (
+        patch.invoice_number !== undefined ||
+        patch.line_items !== undefined ||
+        patch.discount_amount !== undefined ||
+        patch.tax_percent !== undefined ||
+        patch.payment_instructions !== undefined
+      ) {
+        const fallback = readInvoiceDetailsFallback();
+        fallback[paymentId] = {
+          invoice_number:
+            patch.invoice_number !== undefined
+              ? patch.invoice_number
+              : (fallback[paymentId]?.invoice_number ??
+                existing?.invoice_number ??
+                null),
+          line_items:
+            computedPatch.line_items !== undefined
+              ? computedPatch.line_items
+              : (fallback[paymentId]?.line_items ?? existing?.line_items ?? []),
+          discount_amount:
+            patch.discount_amount !== undefined
+              ? patch.discount_amount
+              : (fallback[paymentId]?.discount_amount ??
+                existing?.discount_amount ??
+                0),
+          tax_percent:
+            patch.tax_percent !== undefined
+              ? patch.tax_percent
+              : (fallback[paymentId]?.tax_percent ??
+                existing?.tax_percent ??
+                0),
+          payment_instructions:
+            patch.payment_instructions !== undefined
+              ? patch.payment_instructions
+              : (fallback[paymentId]?.payment_instructions ??
+                existing?.payment_instructions ??
+                null),
+        };
+        writeInvoiceDetailsFallback(fallback);
       }
 
       mutateDataset((prev) => ({
@@ -1053,10 +1509,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase
+          const { error: updateErr } = await supabase
             .from("project_payments")
             .update(computedPatch)
             .eq("id", paymentId);
+          if (updateErr && isMissingInvoiceColumnError(updateErr)) {
+            const {
+              invoice_number: _invNum,
+              line_items: _items,
+              discount_amount: _disc,
+              tax_percent: _tax,
+              payment_instructions: _instr,
+              ...basePatch
+            } = computedPatch;
+            if (Object.keys(basePatch).length > 0) {
+              await supabase
+                .from("project_payments")
+                .update(basePatch)
+                .eq("id", paymentId);
+            }
+          }
         }
       }
 
@@ -1087,6 +1559,273 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [mode, mutateDataset]
+  );
+
+  const persistFallbackEvents = useCallback((nextEvents: CalendarEvent[]) => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        LOCAL_EVENTS_FALLBACK_KEY,
+        JSON.stringify(nextEvents)
+      );
+    } catch {
+      // Abaikan jika storage penuh
+    }
+  }, []);
+
+  const createCalendarEvent = useCallback(
+    async (input: CreateCalendarEventInput): Promise<CalendarEvent> => {
+      const now = new Date().toISOString();
+      const startDate = input.start_date;
+      const endDate =
+        input.end_date && input.end_date >= startDate
+          ? input.end_date
+          : startDate;
+
+      const entry: CalendarEvent = {
+        id: generateId(),
+        project_id: input.project_id || null,
+        title: input.title.trim(),
+        level: input.level,
+        start_date: startDate,
+        end_date: endDate,
+        start_time: input.start_time?.trim() || null,
+        end_time: input.end_time?.trim() || null,
+        notes: input.notes?.trim() || null,
+        created_by: activeProfile.id,
+        created_at: now,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextEvents = [...prev.events, entry];
+        if (mode === "supabase" && !eventsTableReadyRef.current) {
+          persistFallbackEvents(nextEvents);
+        }
+        return {
+          ...prev,
+          events: nextEvents,
+        };
+      });
+
+      if (mode === "supabase" && eventsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase.from("calendar_events").insert(entry);
+        }
+      }
+
+      await logActivity(
+        entry.project_id,
+        "project",
+        entry.project_id ?? entry.id,
+        `Menjadwalkan "${entry.title}" di kalender (${entry.start_date})`
+      );
+      return entry;
+    },
+    [activeProfile.id, logActivity, mode, mutateDataset, persistFallbackEvents]
+  );
+
+  const updateCalendarEvent = useCallback(
+    async (eventId: string, patch: Partial<CalendarEvent>) => {
+      const now = new Date().toISOString();
+      const computedPatch: Partial<CalendarEvent> = {
+        ...patch,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextEvents = prev.events.map((ev) =>
+          ev.id === eventId ? { ...ev, ...computedPatch } : ev
+        );
+        if (mode === "supabase" && !eventsTableReadyRef.current) {
+          persistFallbackEvents(nextEvents);
+        }
+        return {
+          ...prev,
+          events: nextEvents,
+        };
+      });
+
+      if (mode === "supabase" && eventsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase
+            .from("calendar_events")
+            .update(computedPatch)
+            .eq("id", eventId);
+        }
+      }
+    },
+    [mode, mutateDataset, persistFallbackEvents]
+  );
+
+  const deleteCalendarEvent = useCallback(
+    async (eventId: string) => {
+      const target = dataset.events.find((ev) => ev.id === eventId);
+
+      mutateDataset((prev) => {
+        const nextEvents = prev.events.filter((ev) => ev.id !== eventId);
+        if (mode === "supabase" && !eventsTableReadyRef.current) {
+          persistFallbackEvents(nextEvents);
+        }
+        return {
+          ...prev,
+          events: nextEvents,
+        };
+      });
+
+      if (mode === "supabase" && eventsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase.from("calendar_events").delete().eq("id", eventId);
+        }
+      }
+
+      if (target) {
+        await logActivity(
+          target.project_id,
+          "project",
+          target.project_id ?? eventId,
+          `Menghapus jadwal "${target.title}" dari kalender`
+        );
+      }
+    },
+    [dataset.events, logActivity, mode, mutateDataset, persistFallbackEvents]
+  );
+
+  const persistFallbackTransactions = useCallback(
+    (nextTransactions: FinanceTransaction[]) => {
+      if (typeof window === "undefined") return;
+      try {
+        window.localStorage.setItem(
+          LOCAL_TRANSACTIONS_FALLBACK_KEY,
+          JSON.stringify(nextTransactions)
+        );
+      } catch {
+        // Abaikan jika storage penuh
+      }
+    },
+    []
+  );
+
+  const createTransaction = useCallback(
+    async (
+      input: CreateFinanceTransactionInput
+    ): Promise<FinanceTransaction> => {
+      const now = new Date().toISOString();
+      const entry: FinanceTransaction = {
+        id: generateId(),
+        project_id: input.project_id || null,
+        founder_id: input.founder_id || null,
+        type: input.type,
+        category: input.category,
+        title: input.title.trim(),
+        amount: Math.max(0, Number(input.amount) || 0),
+        currency: input.currency || "IDR",
+        transaction_date: input.transaction_date,
+        status: input.status || "completed",
+        notes: input.notes?.trim() || null,
+        created_by: activeProfile.id,
+        created_at: now,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextTransactions = [entry, ...prev.transactions];
+        if (mode === "supabase" && !transactionsTableReadyRef.current) {
+          persistFallbackTransactions(nextTransactions);
+        }
+        return {
+          ...prev,
+          transactions: nextTransactions,
+        };
+      });
+
+      if (mode === "supabase" && transactionsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase.from("finance_transactions").insert(entry);
+        }
+      }
+
+      await logActivity(
+        entry.project_id,
+        "payment",
+        entry.id,
+        `Mencatat ${entry.type === "income" ? "pemasukan" : "pengeluaran"} "${entry.title}"`
+      );
+      return entry;
+    },
+    [
+      activeProfile.id,
+      logActivity,
+      mode,
+      mutateDataset,
+      persistFallbackTransactions,
+    ]
+  );
+
+  const updateTransaction = useCallback(
+    async (transactionId: string, patch: Partial<FinanceTransaction>) => {
+      const now = new Date().toISOString();
+      const computedPatch: Partial<FinanceTransaction> = {
+        ...patch,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextTransactions = prev.transactions.map((trx) =>
+          trx.id === transactionId ? { ...trx, ...computedPatch } : trx
+        );
+        if (mode === "supabase" && !transactionsTableReadyRef.current) {
+          persistFallbackTransactions(nextTransactions);
+        }
+        return {
+          ...prev,
+          transactions: nextTransactions,
+        };
+      });
+
+      if (mode === "supabase" && transactionsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase
+            .from("finance_transactions")
+            .update(computedPatch)
+            .eq("id", transactionId);
+        }
+      }
+    },
+    [mode, mutateDataset, persistFallbackTransactions]
+  );
+
+  const deleteTransaction = useCallback(
+    async (transactionId: string) => {
+      mutateDataset((prev) => {
+        const nextTransactions = prev.transactions.filter(
+          (trx) => trx.id !== transactionId
+        );
+        if (mode === "supabase" && !transactionsTableReadyRef.current) {
+          persistFallbackTransactions(nextTransactions);
+        }
+        return {
+          ...prev,
+          transactions: nextTransactions,
+        };
+      });
+
+      if (mode === "supabase" && transactionsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase
+            .from("finance_transactions")
+            .delete()
+            .eq("id", transactionId);
+        }
+      }
+    },
+    [mode, mutateDataset, persistFallbackTransactions]
   );
 
   const updateProfile = useCallback(
@@ -1138,6 +1877,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     comments: dataset.comments,
     links: dataset.links,
     payments: dataset.payments,
+    transactions: dataset.transactions,
+    events: dataset.events,
     activities: dataset.activities,
 
     spotlightOpen,
@@ -1185,6 +1926,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     createPayment,
     updatePayment,
     deletePayment,
+
+    createTransaction,
+    updateTransaction,
+    deleteTransaction,
+
+    createCalendarEvent,
+    updateCalendarEvent,
+    deleteCalendarEvent,
 
     updateProfile,
 

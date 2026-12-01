@@ -100,7 +100,7 @@ export default function ProjectsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari nama client atau proyek..."
-            className="w-full min-h-[42px] pl-10 pr-4 rounded-full bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+            className="w-full min-h-[42px] pl-10 pr-4 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
           />
         </div>
 
@@ -116,7 +116,7 @@ export default function ProjectsPage() {
                 aria-pressed={active}
                 onClick={() => setPhaseFilter(item.value)}
                 className={cn(
-                  "min-h-[36px] px-3.5 rounded-full text-xs font-medium border",
+                  "min-h-[36px] px-3.5 rounded-lg text-xs font-medium border",
                   active
                     ? "bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white"
                     : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15"
@@ -188,7 +188,7 @@ export default function ProjectsPage() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
                         className={cn(
-                          "inline-flex items-center h-7 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap",
+                          "inline-flex items-center h-7 px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap",
                           PHASE_MAP[project.phase].badgeClass
                         )}
                       >
@@ -200,7 +200,7 @@ export default function ProjectsPage() {
                         whileTap={TAP_TACTILE}
                         transition={SPRING_SNAPPY}
                         onClick={() => openCreateProject(project)}
-                        className="w-8 h-8 inline-flex items-center justify-center rounded-full text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
                       >
                         <Pencil
                           className="w-3.5 h-3.5"
@@ -241,7 +241,7 @@ export default function ProjectsPage() {
                   </span>
                   <Link
                     href={`/projects/${project.slug}`}
-                    className="min-h-[36px] px-4 rounded-full bg-black/[0.05] hover:bg-black/10 dark:bg-white/[0.08] dark:hover:bg-white/15 text-xs font-semibold text-zinc-950 dark:text-white inline-flex items-center justify-center shrink-0"
+                    className="min-h-[36px] px-4 rounded-lg bg-black/[0.05] hover:bg-black/10 dark:bg-white/[0.08] dark:hover:bg-white/15 text-xs font-semibold text-zinc-950 dark:text-white inline-flex items-center justify-center shrink-0"
                   >
                     Buka
                   </Link>

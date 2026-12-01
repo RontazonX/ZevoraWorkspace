@@ -121,7 +121,7 @@ export default function GlobalTasksPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari judul atau deskripsi task..."
-              className="w-full min-h-[42px] pl-10 pr-4 rounded-full bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              className="w-full min-h-[42px] pl-10 pr-4 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
             />
           </div>
 
@@ -134,7 +134,7 @@ export default function GlobalTasksPage() {
                 id="filter-project"
                 value={projectFilter}
                 onChange={(e) => setProjectFilter(e.target.value)}
-                className="w-full min-h-[42px] px-3.5 rounded-full bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
+                className="w-full min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
               >
                 <option value="all">Semua Client</option>
                 {projects.map((p) => (
@@ -155,7 +155,7 @@ export default function GlobalTasksPage() {
                 onChange={(e) =>
                   setPriorityFilter(e.target.value as "all" | TaskPriority)
                 }
-                className="w-full min-h-[42px] px-3.5 rounded-full bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
+                className="w-full min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
               >
                 <option value="all">Semua Prioritas</option>
                 {(Object.keys(PRIORITY_MAP) as TaskPriority[]).map((key) => (
@@ -189,7 +189,7 @@ export default function GlobalTasksPage() {
                   aria-pressed={active}
                   onClick={() => setAssigneeFilter(item.id)}
                   className={cn(
-                    "min-h-[36px] px-3.5 rounded-full text-xs font-medium border",
+                    "min-h-[36px] px-3.5 rounded-lg text-xs font-medium border",
                     active
                       ? "bg-[#0071E3] text-white border-[#0071E3] dark:bg-[#0A84FF] dark:border-[#0A84FF]"
                       : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15"
@@ -206,7 +206,7 @@ export default function GlobalTasksPage() {
               aria-label="Filter label bidang"
               value={tagFilter}
               onChange={(e) => setTagFilter(e.target.value)}
-              className="min-h-[36px] px-3 rounded-full text-xs font-medium bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-zinc-700 dark:text-zinc-300"
+              className="min-h-[36px] px-3 rounded-lg text-xs font-medium bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-zinc-700 dark:text-zinc-300"
             >
               <option value="all">Semua Bidang</option>
               {COMMON_TAGS.map((tag) => (

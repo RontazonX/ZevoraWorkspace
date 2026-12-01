@@ -131,7 +131,7 @@ export function TaskDetailSheet() {
                     aria-pressed={active}
                     onClick={() => void moveTaskStatus(task.id, item.value)}
                     className={cn(
-                      "min-h-[38px] px-3.5 rounded-full text-xs font-medium flex items-center gap-2 border",
+                      "min-h-[38px] px-3.5 rounded-lg text-xs font-medium flex items-center gap-2 border",
                       active
                         ? "bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white"
                         : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-black/10 dark:border-white/15"
@@ -162,7 +162,7 @@ export function TaskDetailSheet() {
                     assignee_id: e.target.value || null,
                   })
                 }
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               >
                 <option value="">Belum ditugaskan</option>
                 {profiles.map((founder) => (
@@ -189,7 +189,7 @@ export function TaskDetailSheet() {
                       priority: e.target.value as TaskPriority,
                     })
                   }
-                  className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
                 >
                   {(Object.keys(PRIORITY_MAP) as TaskPriority[]).map((key) => (
                     <option key={key} value={key}>
@@ -205,7 +205,7 @@ export function TaskDetailSheet() {
                       effort_points: Number(e.target.value),
                     })
                   }
-                  className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
                 >
                   {[1, 2, 3, 5, 8, 13].map((pts) => (
                     <option key={pts} value={pts}>
@@ -231,7 +231,7 @@ export function TaskDetailSheet() {
                     milestone_id: e.target.value || null,
                   })
                 }
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               >
                 <option value="">Tanpa milestone</option>
                 {projectMilestones.map((ms) => (
@@ -258,7 +258,7 @@ export function TaskDetailSheet() {
                     due_date: e.target.value || null,
                   })
                 }
-                className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               />
             </div>
           </div>
@@ -279,7 +279,7 @@ export function TaskDetailSheet() {
                 void updateTask(task.id, { description: e.target.value })
               }
               placeholder="Tambahkan catatan teknis, acceptance criteria, atau referensi PR..."
-              className="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
             />
           </div>
 
@@ -297,7 +297,7 @@ export function TaskDetailSheet() {
                     aria-pressed={active}
                     onClick={() => void toggleTag(tag)}
                     className={cn(
-                      "min-h-[34px] px-3 rounded-full text-xs font-medium border",
+                      "min-h-[34px] px-3 rounded-md text-xs font-medium border",
                       active
                         ? "bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white"
                         : "bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-black/10 dark:border-white/15"
@@ -349,7 +349,7 @@ export function TaskDetailSheet() {
                 {taskSubtasks.map((sub) => (
                   <li
                     key={sub.id}
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04]"
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/[0.03] dark:bg-white/[0.04]"
                   >
                     <motion.button
                       type="button"
@@ -387,7 +387,7 @@ export function TaskDetailSheet() {
                       whileTap={TAP_TACTILE}
                       transition={SPRING_SNAPPY}
                       onClick={() => void deleteSubtask(sub.id)}
-                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
                     >
                       <Trash2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                     </motion.button>
@@ -406,7 +406,7 @@ export function TaskDetailSheet() {
                 value={newSubtask}
                 onChange={(e) => setNewSubtask(e.target.value)}
                 placeholder="Tambah item checklist baru..."
-                className="flex-1 min-h-[44px] px-3.5 rounded-full bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                className="flex-1 min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
               />
               <SpringButton type="submit" variant="secondary" size="md">
                 <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
@@ -443,7 +443,7 @@ export function TaskDetailSheet() {
                   return (
                     <li
                       key={comment.id}
-                      className="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] space-y-1.5"
+                      className="p-3.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
@@ -465,7 +465,7 @@ export function TaskDetailSheet() {
                           whileTap={TAP_TACTILE}
                           transition={SPRING_SNAPPY}
                           onClick={() => void deleteComment(comment.id)}
-                          className="p-1.5 rounded-full text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
+                          className="p-1.5 rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
                         >
                           <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                         </motion.button>
@@ -489,7 +489,7 @@ export function TaskDetailSheet() {
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 placeholder="Tulis pembaruan atau catatan untuk tim..."
-                className="flex-1 min-h-[44px] px-3.5 rounded-full bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                className="flex-1 min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
               />
               <SpringButton type="submit" variant="primary" size="md">
                 <Send className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />

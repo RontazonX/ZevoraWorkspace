@@ -6,6 +6,7 @@ import { Drawer } from "vaul";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
+  CalendarDays,
   CheckSquare,
   FolderKanban,
   Home,
@@ -81,7 +82,7 @@ export function SpotlightCommand() {
           placeholder="Cari proyek, task, halaman, atau aksi cepat..."
           className="w-full bg-transparent text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none"
         />
-        <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-black/[0.04] dark:bg-white/[0.06] rounded-full border border-black/5 dark:border-white/10">
+        <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-black/[0.04] dark:bg-white/[0.06] rounded-md border border-black/5 dark:border-white/10">
           Esc
         </kbd>
       </div>
@@ -141,6 +142,11 @@ export function SpotlightCommand() {
             onSelect={() => runAndClose(() => router.push("/tasks"))}
             icon={<CheckSquare className="w-4 h-4" strokeWidth={1.75} />}
             label="Global Task Board"
+          />
+          <CommandItem
+            onSelect={() => runAndClose(() => router.push("/calendar"))}
+            icon={<CalendarDays className="w-4 h-4" strokeWidth={1.75} />}
+            label="Calendar & Jadwal Proyek"
           />
           <CommandItem
             onSelect={() => runAndClose(() => router.push("/finance"))}
@@ -231,7 +237,7 @@ export function SpotlightCommand() {
       <Drawer.Root open={spotlightOpen} onOpenChange={setSpotlightOpen}>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
-          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-3xl backdrop-blur-xl saturate-150 bg-white/85 dark:bg-zinc-900/85 border-t border-black/10 dark:border-white/10 shadow-2xl outline-none">
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-2xl backdrop-blur-xl saturate-150 bg-white/85 dark:bg-zinc-900/85 border-t border-black/10 dark:border-white/10 shadow-2xl outline-none">
             <div className="mx-auto mt-3 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-700" />
             <Drawer.Title className="sr-only">Spotlight Zevora</Drawer.Title>
             {commandBody}
@@ -263,7 +269,7 @@ export function SpotlightCommand() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: -12 }}
             transition={SPRING_SNAPPY}
-            className="relative z-10 w-full max-w-xl rounded-3xl backdrop-blur-xl saturate-150 bg-white/80 dark:bg-zinc-900/80 border border-black/5 dark:border-white/10 shadow-2xl overflow-hidden"
+            className="relative z-10 w-full max-w-xl rounded-xl backdrop-blur-xl saturate-150 bg-white/80 dark:bg-zinc-900/80 border border-black/5 dark:border-white/10 shadow-2xl overflow-hidden"
           >
             {commandBody}
           </motion.div>
@@ -287,7 +293,7 @@ function CommandItem({
   return (
     <Command.Item
       onSelect={onSelect}
-      className="flex items-center justify-between gap-3 px-3 py-2.5 min-h-[44px] rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 cursor-pointer aria-selected:bg-[#0071E3] aria-selected:text-white dark:aria-selected:bg-[#0A84FF] aria-selected:[&_.cmd-hint]:text-white/80"
+      className="flex items-center justify-between gap-3 px-3 py-2.5 min-h-[44px] rounded-lg text-sm text-zinc-900 dark:text-zinc-100 cursor-pointer aria-selected:bg-[#0071E3] aria-selected:text-white dark:aria-selected:bg-[#0A84FF] aria-selected:[&_.cmd-hint]:text-white/80"
     >
       <span className="flex items-center gap-3 min-w-0">
         <span className="shrink-0 opacity-80" aria-hidden="true">

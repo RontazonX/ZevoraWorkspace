@@ -133,7 +133,7 @@ export default function TodayDashboardPage() {
           </div>
 
           {myActiveTasks.length === 0 ? (
-            <div className="rounded-2xl bg-black/[0.025] dark:bg-white/[0.03] border border-dashed border-black/10 dark:border-white/10 p-6 text-center space-y-2">
+            <div className="rounded-lg bg-black/[0.025] dark:bg-white/[0.03] border border-dashed border-black/10 dark:border-white/10 p-6 text-center space-y-2">
               <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
                 Daftar fokus kamu sedang bersih
               </p>
@@ -166,7 +166,7 @@ export default function TodayDashboardPage() {
                 return (
                   <li
                     key={task.id}
-                    className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 rounded-lg bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -184,7 +184,7 @@ export default function TodayDashboardPage() {
                         )}
                         <span
                           className={cn(
-                            "px-2 py-0.5 rounded-full text-[11px] font-medium",
+                            "px-2 py-0.5 rounded-md text-[11px] font-medium",
                             statusMeta?.badgeClass
                           )}
                         >
@@ -192,7 +192,7 @@ export default function TodayDashboardPage() {
                         </span>
                         <span
                           className={cn(
-                            "px-2 py-0.5 rounded-full text-[11px] font-medium",
+                            "px-2 py-0.5 rounded-md text-[11px] font-medium",
                             PRIORITY_MAP[task.priority].badgeClass
                           )}
                         >
@@ -247,13 +247,13 @@ export default function TodayDashboardPage() {
             <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
               Client Review
             </h2>
-            <span className="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-semibold tabular-nums bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+            <span className="inline-flex items-center h-6 px-2.5 rounded-md text-xs font-semibold tabular-nums bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
               {clientReviewTasks.length}
             </span>
           </div>
 
           {clientReviewTasks.length === 0 ? (
-            <div className="rounded-2xl bg-black/[0.025] dark:bg-white/[0.03] border border-dashed border-black/10 dark:border-white/10 p-6 text-center space-y-1.5">
+            <div className="rounded-lg bg-black/[0.025] dark:bg-white/[0.03] border border-dashed border-black/10 dark:border-white/10 p-6 text-center space-y-1.5">
               <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
                 Tidak ada task di tahap Client Review
               </p>
@@ -273,7 +273,7 @@ export default function TodayDashboardPage() {
                 return (
                   <li
                     key={task.id}
-                    className="p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 space-y-2"
+                    className="p-3.5 rounded-lg bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 truncate">
@@ -378,7 +378,7 @@ export default function TodayDashboardPage() {
                   </div>
                   <span
                     className={cn(
-                      "inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium shrink-0",
+                      "inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-medium shrink-0",
                       loadPct >= 90
                         ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
                         : loadPct >= 65
@@ -449,12 +449,12 @@ export default function TodayDashboardPage() {
                 <Link
                   key={project.id}
                   href={`/projects/${project.slug}`}
-                  className="block h-full group focus-visible:rounded-3xl"
+                  className="block h-full group focus-visible:rounded-xl"
                 >
                   <motion.div
                     whileTap={TAP_TACTILE}
                     transition={SPRING_SNAPPY}
-                    className="h-full rounded-3xl bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 hover:border-black/15 dark:hover:border-white/20 p-5 flex flex-col justify-between gap-5"
+                    className="h-full rounded-xl bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 hover:border-black/15 dark:hover:border-white/20 p-5 flex flex-col justify-between gap-5"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -470,7 +470,7 @@ export default function TodayDashboardPage() {
                         </span>
                         <span
                           className={cn(
-                            "inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium shrink-0",
+                            "inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-medium shrink-0",
                             PHASE_MAP[project.phase].badgeClass
                           )}
                         >

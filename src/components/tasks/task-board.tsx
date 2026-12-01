@@ -150,7 +150,7 @@ export function TaskBoard({
                     void handleDropOnColumn(col.value);
                   }}
                   className={cn(
-                    "flex flex-col rounded-3xl p-3 min-h-[240px] border",
+                    "flex flex-col rounded-xl p-3 min-h-[240px] border",
                     isDropTarget
                       ? "bg-[#0071E3]/[0.06] dark:bg-[#0A84FF]/[0.1] border-[#0071E3]/40 dark:border-[#0A84FF]/40"
                       : "bg-black/[0.025] dark:bg-white/[0.03] border-black/5 dark:border-white/10"
@@ -165,7 +165,7 @@ export function TaskBoard({
                       <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                         {col.label}
                       </h3>
-                      <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border border-black/5 dark:border-white/10">
+                      <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border border-black/5 dark:border-white/10">
                         {colTasks.length}
                       </span>
                     </div>
@@ -176,7 +176,7 @@ export function TaskBoard({
                       whileTap={TAP_TACTILE}
                       transition={SPRING_SNAPPY}
                       onClick={() => openCreateTask(projectId, col.value)}
-                      className="w-8 h-8 inline-flex items-center justify-center rounded-full text-zinc-600 hover:bg-white dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-zinc-600 hover:bg-white dark:text-zinc-400 dark:hover:bg-zinc-800"
                     >
                       <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                     </motion.button>
@@ -184,7 +184,7 @@ export function TaskBoard({
 
                   <div className="space-y-2.5 flex-1">
                     {colTasks.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-black/10 dark:border-white/10 p-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                      <div className="rounded-lg border border-dashed border-black/10 dark:border-white/10 p-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
                         Kosong
                       </div>
                     ) : (
@@ -226,7 +226,7 @@ export function TaskBoard({
                                 setDraggedTaskId(null);
                                 setDropTargetStatus(null);
                               }}
-                              className="rounded-2xl bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5"
+                              className="rounded-lg bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5"
                             >
                             {showProjectBadge && proj && (
                               <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
@@ -258,7 +258,7 @@ export function TaskBoard({
                                 {task.tags.slice(0, 3).map((tag) => (
                                   <span
                                     key={tag}
-                                    className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/[0.04] dark:bg-white/[0.07] text-zinc-700 dark:text-zinc-300"
+                                    className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-black/[0.04] dark:bg-white/[0.07] text-zinc-700 dark:text-zinc-300"
                                   >
                                     {tag}
                                   </span>
@@ -270,7 +270,7 @@ export function TaskBoard({
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span
                                   className={cn(
-                                    "px-2 py-0.5 rounded-full font-medium",
+                                    "px-2 py-0.5 rounded-md font-medium",
                                     PRIORITY_MAP[task.priority].badgeClass
                                   )}
                                 >
@@ -325,7 +325,7 @@ export function TaskBoard({
                                     onClick={() =>
                                       void moveTaskStatus(task.id, prevStatus)
                                     }
-                                    className="w-8 h-8 inline-flex items-center justify-center rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 hover:bg-black/10 dark:hover:bg-white/15"
+                                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-black/[0.04] dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 hover:bg-black/10 dark:hover:bg-white/15"
                                   >
                                     <ChevronLeft
                                       className="w-3.5 h-3.5"
@@ -343,7 +343,7 @@ export function TaskBoard({
                                     onClick={() =>
                                       void moveTaskStatus(task.id, nextStatus)
                                     }
-                                    className="w-8 h-8 inline-flex items-center justify-center rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 hover:bg-black/10 dark:hover:bg-white/15"
+                                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-black/[0.04] dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 hover:bg-black/10 dark:hover:bg-white/15"
                                   >
                                     <ChevronRight
                                       className="w-3.5 h-3.5"
@@ -399,7 +399,7 @@ export function TaskBoard({
                       )}
                       <span
                         className={cn(
-                          "px-2.5 py-0.5 rounded-full text-[11px] font-medium",
+                          "px-2.5 py-0.5 rounded-md text-[11px] font-medium",
                           PRIORITY_MAP[task.priority].badgeClass
                         )}
                       >
@@ -445,7 +445,7 @@ export function TaskBoard({
                         void moveTaskStatus(task.id, e.target.value as TaskStatus)
                       }
                       className={cn(
-                        "min-h-[38px] px-3 rounded-full text-xs font-medium border border-black/10 dark:border-white/15",
+                        "min-h-[38px] px-3 rounded-lg text-xs font-medium border border-black/10 dark:border-white/15",
                         statusMeta?.badgeClass
                       )}
                     >

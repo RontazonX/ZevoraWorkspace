@@ -50,7 +50,7 @@ export function AdaptiveSheet({
       <Drawer.Root open={open} onOpenChange={onOpenChange}>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
-          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mt-16 flex max-h-[92dvh] flex-col rounded-t-3xl backdrop-blur-xl saturate-150 bg-white/85 dark:bg-zinc-900/85 border-t border-black/10 dark:border-white/10 shadow-2xl outline-none">
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mt-16 flex max-h-[92dvh] flex-col rounded-t-2xl backdrop-blur-xl saturate-150 bg-white/85 dark:bg-zinc-900/85 border-t border-black/10 dark:border-white/10 shadow-2xl outline-none">
             <div className="mx-auto mt-3 mb-2 h-1.5 w-12 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-700" />
             <div className="flex items-start justify-between gap-3 px-5 pb-3 border-b border-black/5 dark:border-white/10">
               <div className="min-w-0">
@@ -69,7 +69,7 @@ export function AdaptiveSheet({
                 whileTap={TAP_TACTILE}
                 transition={SPRING_SNAPPY}
                 onClick={() => onOpenChange(false)}
-                className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 inline-flex items-center justify-center rounded-full text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+                className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 inline-flex items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
               >
                 <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </motion.button>
@@ -104,7 +104,7 @@ export function AdaptiveSheet({
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={SPRING_SNAPPY}
             className={cn(
-              "relative z-10 w-full max-h-[88dvh] flex flex-col rounded-3xl backdrop-blur-xl saturate-150 bg-white/80 dark:bg-zinc-900/80 border border-black/5 dark:border-white/10 shadow-2xl overflow-hidden",
+              "relative z-10 w-full max-h-[88dvh] flex flex-col rounded-xl backdrop-blur-xl saturate-150 bg-white/80 dark:bg-zinc-900/80 border border-black/5 dark:border-white/10 shadow-2xl overflow-hidden",
               maxWidthClass
             )}
           >
@@ -125,7 +125,7 @@ export function AdaptiveSheet({
                 whileTap={TAP_TACTILE}
                 transition={SPRING_SNAPPY}
                 onClick={() => onOpenChange(false)}
-                className="min-h-[40px] min-w-[40px] -mr-1 -mt-1 inline-flex items-center justify-center rounded-full text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+                className="min-h-[40px] min-w-[40px] -mr-1 -mt-1 inline-flex items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
               >
                 <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </motion.button>

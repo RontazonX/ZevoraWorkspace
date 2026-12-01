@@ -104,7 +104,7 @@ export default function LoginPage() {
           whileTap={TAP_TACTILE}
           transition={SPRING_SNAPPY}
           onClick={toggleTheme}
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full backdrop-blur-xl saturate-150 bg-white/70 dark:bg-zinc-900/70 border border-black/5 dark:border-white/10 text-zinc-700 dark:text-zinc-300"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg backdrop-blur-xl saturate-150 bg-white/70 dark:bg-zinc-900/70 border border-black/5 dark:border-white/10 text-zinc-700 dark:text-zinc-300"
         >
           {theme === "dark" ? (
             <Sun className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
@@ -118,10 +118,10 @@ export default function LoginPage() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={SPRING_SNAPPY}
-        className="w-full max-w-md rounded-3xl backdrop-blur-xl saturate-150 bg-white/75 dark:bg-zinc-900/75 border border-black/5 dark:border-white/10 shadow-xl p-7 space-y-6"
+        className="w-full max-w-md rounded-xl backdrop-blur-xl saturate-150 bg-white/75 dark:bg-zinc-900/75 border border-black/5 dark:border-white/10 shadow-xl p-7 space-y-6"
       >
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center">
+          <div className="w-12 h-12 mx-auto rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center">
             <Lock className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-bold tracking-[-0.02em]">
@@ -134,7 +134,7 @@ export default function LoginPage() {
 
         {!configured ? (
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-xs text-zinc-700 dark:text-zinc-300 space-y-1.5">
+            <div className="p-4 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-xs text-zinc-700 dark:text-zinc-300 space-y-1.5">
               <p className="font-semibold text-zinc-950 dark:text-white">
                 Mode Preview Lokal Aktif
               </p>
@@ -157,7 +157,7 @@ export default function LoginPage() {
             {errorMsg && (
               <p
                 role="alert"
-                className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 px-3.5 py-2.5 rounded-2xl"
+                className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 px-3.5 py-2.5 rounded-lg"
               >
                 {errorMsg}
               </p>
@@ -165,7 +165,7 @@ export default function LoginPage() {
             {message && (
               <p
                 role="status"
-                className="text-xs font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3.5 py-2.5 rounded-2xl"
+                className="text-xs font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3.5 py-2.5 rounded-lg"
               >
                 {message}
               </p>
@@ -185,7 +185,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@zevora.id"
-                className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
               />
             </div>
 
@@ -203,7 +203,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan kata sandi"
-                className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
               />
             </div>
 

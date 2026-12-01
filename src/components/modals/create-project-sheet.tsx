@@ -129,7 +129,7 @@ export function CreateProjectSheet() {
         {formError && (
           <p
             role="alert"
-            className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 px-3.5 py-2.5 rounded-2xl"
+            className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 px-3.5 py-2.5 rounded-lg"
           >
             {formError}
           </p>
@@ -150,7 +150,7 @@ export function CreateProjectSheet() {
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
               placeholder="Contoh: PT Nama Client"
-              className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
             />
           </div>
 
@@ -168,7 +168,7 @@ export function CreateProjectSheet() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Aplikasi Web Fullstack"
-              className="w-full min-h-[44px] px-3.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
             />
           </div>
         </div>
@@ -186,7 +186,7 @@ export function CreateProjectSheet() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Catat tujuan utama, ruang lingkup, atau kebutuhan penting dari client..."
-            className="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+            className="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
           />
         </div>
 
@@ -202,7 +202,7 @@ export function CreateProjectSheet() {
               id="proj-phase"
               value={phase}
               onChange={(e) => setPhase(e.target.value as ProjectPhase)}
-              className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
             >
               {PHASE_OPTIONS.map((key) => (
                 <option key={key} value={key}>
@@ -224,7 +224,7 @@ export function CreateProjectSheet() {
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
             />
           </div>
 
@@ -240,7 +240,7 @@ export function CreateProjectSheet() {
               type="date"
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-2xl bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
             />
           </div>
         </div>

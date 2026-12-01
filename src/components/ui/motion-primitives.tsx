@@ -44,7 +44,7 @@ export function SpringButton({
       whileTap={disabled ? undefined : TAP_TACTILE}
       transition={SPRING_SNAPPY}
       className={cn(
-        "inline-flex items-center justify-center rounded-full select-none disabled:opacity-50",
+        "inline-flex items-center justify-center rounded-lg select-none disabled:opacity-50",
         variantClasses[variant],
         sizeClasses[size],
         className
@@ -66,7 +66,7 @@ export function SurfaceCard({
   return (
     <div
       className={cn(
-        "rounded-3xl bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10",
+        "rounded-xl bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10",
         className
       )}
     >
@@ -91,7 +91,7 @@ export function InteractiveCard({
       whileTap={TAP_TACTILE}
       transition={SPRING_SNAPPY}
       className={cn(
-        "w-full text-left rounded-2xl bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 hover:border-black/15 dark:hover:border-white/20",
+        "w-full text-left rounded-lg bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 hover:border-black/15 dark:hover:border-white/20",
         className
       )}
       {...props}
@@ -127,7 +127,7 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 max-w-full overflow-x-auto",
+        "inline-flex items-center gap-1 p-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 max-w-full overflow-x-auto",
         className
       )}
     >
@@ -143,7 +143,7 @@ export function SegmentedControl<T extends string>({
             transition={SPRING_SNAPPY}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative min-h-[36px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5",
+              "relative min-h-[36px] px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5",
               isActive
                 ? "text-zinc-950 dark:text-white"
                 : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -153,14 +153,14 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 transition={SPRING_SNAPPY}
-                className="absolute inset-0 rounded-full bg-white dark:bg-zinc-800 shadow-sm border border-black/5 dark:border-white/10"
+                className="absolute inset-0 rounded-md bg-white dark:bg-zinc-800 shadow-sm border border-black/5 dark:border-white/10"
               />
             )}
             <span className="relative z-10">{opt.label}</span>
             {typeof opt.count === "number" && (
               <span
                 className={cn(
-                  "relative z-10 text-[11px] tabular-nums px-1.5 py-0.5 rounded-full",
+                  "relative z-10 text-[11px] tabular-nums px-1.5 py-0.5 rounded-md",
                   isActive
                     ? "bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-zinc-200"
                     : "bg-black/[0.04] dark:bg-white/[0.05] text-zinc-600 dark:text-zinc-400"
