@@ -38,7 +38,12 @@ import {
   type MilestoneStatus,
   type ProjectPhase,
 } from "@/types/zevora";
-import { cn, formatCurrency, formatShortDate } from "@/lib/utils";
+import {
+  calculateProjectProgress,
+  cn,
+  formatCurrency,
+  formatShortDate,
+} from "@/lib/utils";
 
 type HubTab = "overview" | "board" | "links" | "payments" | "portal";
 
@@ -137,10 +142,11 @@ export default function ProjectHubPage() {
   }
 
   const doneCount = projectTasks.filter((t) => t.status === "done").length;
-  const progressPct =
-    projectTasks.length > 0
-      ? Math.round((doneCount / projectTasks.length) * 100)
-      : 0;
+  const { pct: progressPct } = calculateProjectProgress(
+    project.phase,
+    projectTasks,
+    projectMilestones
+  );
 
   const totalContract = projectPayments.reduce((s, p) => s + p.amount, 0);
   const totalPaid = projectPayments

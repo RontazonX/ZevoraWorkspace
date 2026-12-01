@@ -29,12 +29,14 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 
 export function TaskDetailSheet() {
   const {
+    mode,
     activeTaskId,
     closeTaskDetail,
     tasks,
     projects,
     milestones,
     profiles,
+    activeProfile,
     subtasks,
     comments,
     updateTask,
@@ -459,16 +461,19 @@ export function TaskDetailSheet() {
                             {formatRelativeTime(comment.created_at)}
                           </span>
                         </div>
-                        <motion.button
-                          type="button"
-                          aria-label="Hapus komentar"
-                          whileTap={TAP_TACTILE}
-                          transition={SPRING_SNAPPY}
-                          onClick={() => void deleteComment(comment.id)}
-                          className="p-1.5 rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        </motion.button>
+                        {(mode === "local" ||
+                          comment.author_id === activeProfile.id) && (
+                          <motion.button
+                            type="button"
+                            aria-label="Hapus komentar"
+                            whileTap={TAP_TACTILE}
+                            transition={SPRING_SNAPPY}
+                            onClick={() => void deleteComment(comment.id)}
+                            className="p-1.5 rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          </motion.button>
+                        )}
                       </div>
                       <p className="text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">
                         {comment.body}

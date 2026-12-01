@@ -1,8 +1,53 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { MilestoneStatus, ProjectPhase, TaskStatus } from "@/types/zevora";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+export function isValidUuid(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value.trim()
+  );
+}
+
+const PHASE_PROGRESS_MAP: Record<ProjectPhase, number> = {
+  discovery: 0,
+  design: 25,
+  development: 50,
+  qa: 70,
+  handover: 85,
+  completed: 100,
+  paused: 0,
+};
+
+export function calculateProjectProgress(
+  phase: ProjectPhase,
+  tasks: { status: TaskStatus }[],
+  milestones: { status: MilestoneStatus }[] = []
+): { pct: number; basis: "tasks" | "milestones" | "phase" } {
+  if (tasks.length > 0) {
+    const done = tasks.filter((t) => t.status === "done").length;
+    return {
+      pct: Math.round((done / tasks.length) * 100),
+      basis: "tasks",
+    };
+  }
+
+  if (milestones.length > 0) {
+    const completed = milestones.filter((m) => m.status === "completed").length;
+    return {
+      pct: Math.round((completed / milestones.length) * 100),
+      basis: "milestones",
+    };
+  }
+
+  return {
+    pct: PHASE_PROGRESS_MAP[phase] ?? 0,
+    basis: "phase",
+  };
 }
 
 export function formatCurrency(amount: number, currency = "IDR"): string {
@@ -19,7 +64,15 @@ export function formatCurrency(amount: number, currency = "IDR"): string {
 
 export function formatShortDate(dateString: string | null): string {
   if (!dateString) return "Belum diatur";
-  const parsed = new Date(dateString);
+  const trimmed = dateString.trim();
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const parsed = dateOnlyMatch
+    ? new Date(
+        Number(dateOnlyMatch[1]),
+        Number(dateOnlyMatch[2]) - 1,
+        Number(dateOnlyMatch[3])
+      )
+    : new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return dateString;
   return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",

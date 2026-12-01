@@ -22,10 +22,12 @@ import { cn, formatRelativeTime, getFirstName } from "@/lib/utils";
 
 export default function TeamPage() {
   const {
+    mode,
     isLoading,
     error,
     retryLoad,
     profiles,
+    activeProfile,
     tasks,
     projects,
     activities,
@@ -115,9 +117,16 @@ export default function TeamPage() {
                       size="lg"
                     />
                     <div className="min-w-0">
-                      <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50 leading-snug truncate">
-                        {founder.full_name}
-                      </h2>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50 leading-snug truncate">
+                          {founder.full_name}
+                        </h2>
+                        {founder.id === activeProfile.id && (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] shrink-0">
+                            Anda
+                          </span>
+                        )}
+                      </div>
                       <span
                         className={cn(
                           "mt-1 inline-flex items-center h-6 px-2.5 rounded-md text-[11px] font-medium",
@@ -133,20 +142,22 @@ export default function TeamPage() {
                     </div>
                   </div>
 
-                  <motion.button
-                    type="button"
-                    aria-label={`Sunting profil dan status ${founder.full_name}`}
-                    whileTap={TAP_TACTILE}
-                    transition={SPRING_SNAPPY}
-                    onClick={() => openEditProfile(founder)}
-                    className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
-                  >
-                    <Pencil
-                      className="w-4 h-4"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </motion.button>
+                  {(mode === "local" || founder.id === activeProfile.id) && (
+                    <motion.button
+                      type="button"
+                      aria-label={`Sunting profil dan status ${founder.full_name}`}
+                      whileTap={TAP_TACTILE}
+                      transition={SPRING_SNAPPY}
+                      onClick={() => openEditProfile(founder)}
+                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+                    >
+                      <Pencil
+                        className="w-4 h-4"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </motion.button>
+                  )}
                 </div>
 
                 {/* Spesialisasi */}

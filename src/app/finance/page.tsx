@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -150,6 +150,15 @@ export default function FinancePage() {
   const [quickErr, setQuickErr] = useState<string | null>(null);
   const [quickSubmitting, setQuickSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (
+      profiles.length > 0 &&
+      !profiles.some((p) => p.id === quickFounderId)
+    ) {
+      setQuickFounderId(activeProfile.id);
+    }
+  }, [profiles, quickFounderId, activeProfile.id]);
+
   const projectById = useMemo(
     () => new Map(projects.map((p) => [p.id, p])),
     [projects]
@@ -288,7 +297,9 @@ export default function FinancePage() {
       ).slice(0, 10);
       rows.push({
         id: `pay-${pay.id}`,
-        refCode: `INV-${pay.id.slice(0, 6).toUpperCase()}`,
+        refCode:
+          pay.invoice_number?.trim() ||
+          `INV-${pay.id.slice(0, 6).toUpperCase()}`,
         kind: "payment",
         type: "income",
         title: pay.label,

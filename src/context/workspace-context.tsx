@@ -5,16 +5,23 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   createEmptyWorkspaceDataset,
   createStarterWorkspaceDataset,
 } from "@/lib/seed-data";
-import { generateId, generatePortalToken, slugify } from "@/lib/utils";
+import {
+  generateId,
+  generatePortalToken,
+  isValidUuid,
+  slugify,
+} from "@/lib/utils";
 import type {
   AccentColor,
   ActivityEntityType,
@@ -44,11 +51,15 @@ import type {
 } from "@/types/zevora";
 
 const LOCAL_STORAGE_KEY = "zevora-workspace-v1";
+const LOCAL_SUPABASE_CACHE_KEY = "zevora-supabase-cache-v1";
 const LOCAL_EVENTS_FALLBACK_KEY = "zevora-calendar-events-v1";
 const LOCAL_TRANSACTIONS_FALLBACK_KEY = "zevora-finance-transactions-v1";
 const LOCAL_PORTAL_PREVIEW_FALLBACK_KEY = "zevora-portal-preview-fallback-v1";
 const LOCAL_INVOICE_DETAILS_FALLBACK_KEY = "zevora-invoice-details-v1";
 const ACTIVE_USER_KEY = "zevora-active-founder-v1";
+
+const useClientLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type InvoiceDetailsFallbackEntry = {
   invoice_number?: string | null;
@@ -291,6 +302,8 @@ interface WorkspaceContextValue {
   mode: "supabase" | "local";
   isLoading: boolean;
   error: string | null;
+  mutationError: string | null;
+  clearMutationError: () => void;
   retryLoad: () => void;
 
   profiles: Profile[];
@@ -386,6 +399,9 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isPublicSystemRoute =
+    pathname.startsWith("/portal/") || pathname.startsWith("/login");
   const isLiveSupabase = isSupabaseConfigured();
   const mode: "supabase" | "local" = isLiveSupabase ? "supabase" : "local";
 
@@ -398,10 +414,53 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     "founder-akmal"
   );
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => !isPublicSystemRoute && isLiveSupabase
+  );
   const [error, setError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const eventsTableReadyRef = useRef<boolean>(false);
   const transactionsTableReadyRef = useRef<boolean>(false);
+  const hasHydratedDataRef = useRef<boolean>(false);
+  const authUserIdRef = useRef<string | null>(null);
+  const realtimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mutationErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+
+  const clearMutationError = useCallback(() => {
+    setMutationError(null);
+    if (mutationErrorTimerRef.current) {
+      clearTimeout(mutationErrorTimerRef.current);
+      mutationErrorTimerRef.current = null;
+    }
+  }, []);
+
+  const reportSupabaseError = useCallback(
+    (contextLabel: string, err: { message?: string } | null | undefined) => {
+      if (!err) return;
+      const msg = err.message
+        ? `${contextLabel}: ${err.message}`
+        : `${contextLabel}: gagal menyimpan ke server.`;
+      setMutationError(msg);
+      if (mutationErrorTimerRef.current) {
+        clearTimeout(mutationErrorTimerRef.current);
+      }
+      mutationErrorTimerRef.current = setTimeout(() => {
+        setMutationError(null);
+      }, 6000);
+    },
+    []
+  );
+
+  const resolveSupabaseUserId = useCallback(
+    (candidate?: string | null): string | null => {
+      if (isValidUuid(candidate)) return candidate!.trim();
+      if (isValidUuid(authUserIdRef.current)) return authUserIdRef.current;
+      return null;
+    },
+    []
+  );
 
   // Global overlays
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -428,49 +487,71 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [mode]
   );
 
-  const loadWorkspace = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+  const normalizeCachedDataset = useCallback(
+    (parsed: WorkspaceDataset): WorkspaceDataset => {
+      const previewFallback = readPortalPreviewFallback();
+      const invoiceFallback = readInvoiceDetailsFallback();
+      const normalizedProjects = (parsed.projects ?? []).map((p) => ({
+        ...p,
+        show_preview_in_portal:
+          typeof p.show_preview_in_portal === "boolean"
+            ? p.show_preview_in_portal
+            : (previewFallback[p.id]?.show_preview_in_portal ?? false),
+        portal_preview_url:
+          p.portal_preview_url !== undefined
+            ? p.portal_preview_url
+            : (previewFallback[p.id]?.portal_preview_url ?? null),
+      }));
 
+      return {
+        profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
+        projects: normalizedProjects,
+        milestones: Array.isArray(parsed.milestones) ? parsed.milestones : [],
+        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+        subtasks: Array.isArray(parsed.subtasks) ? parsed.subtasks : [],
+        comments: Array.isArray(parsed.comments) ? parsed.comments : [],
+        links: Array.isArray(parsed.links) ? parsed.links : [],
+        payments: (parsed.payments ?? []).map((pay) =>
+          normalizePayment(pay, invoiceFallback)
+        ),
+        transactions: Array.isArray(parsed.transactions)
+          ? parsed.transactions.map((t) => ({ ...t, amount: Number(t.amount) }))
+          : [],
+        events: Array.isArray(parsed.events) ? parsed.events : [],
+        activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+      };
+    },
+    []
+  );
+
+  // Hidrasi instan sebelum browser melukis layar (zero-flash cache/local)
+  useClientLayoutEffect(() => {
     if (mode === "local") {
       try {
         const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as WorkspaceDataset;
-          if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-            const previewFallback = readPortalPreviewFallback();
-            const invoiceFallback = readInvoiceDetailsFallback();
-            const normalizedProjects = (parsed.projects ?? []).map((p) => ({
-              ...p,
-              show_preview_in_portal:
-                typeof p.show_preview_in_portal === "boolean"
-                  ? p.show_preview_in_portal
-                  : (previewFallback[p.id]?.show_preview_in_portal ?? false),
-              portal_preview_url:
-                p.portal_preview_url !== undefined
-                  ? p.portal_preview_url
-                  : (previewFallback[p.id]?.portal_preview_url ?? null),
-            }));
-            setDataset({
-              ...parsed,
-              projects: normalizedProjects,
-              payments: (parsed.payments ?? []).map((pay) =>
-                normalizePayment(pay, invoiceFallback)
-              ),
-              transactions: Array.isArray(parsed.transactions)
-                ? parsed.transactions
-                : [],
-              events: Array.isArray(parsed.events) ? parsed.events : [],
-            });
+          if (
+            parsed &&
+            Array.isArray(parsed.profiles) &&
+            parsed.profiles.length > 0
+          ) {
+            setDataset(normalizeCachedDataset(parsed));
           } else {
             const starter = createStarterWorkspaceDataset();
             setDataset(starter);
-            window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(starter));
+            window.localStorage.setItem(
+              LOCAL_STORAGE_KEY,
+              JSON.stringify(starter)
+            );
           }
         } else {
           const starter = createStarterWorkspaceDataset();
           setDataset(starter);
-          window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(starter));
+          window.localStorage.setItem(
+            LOCAL_STORAGE_KEY,
+            JSON.stringify(starter)
+          );
         }
 
         const savedFounder = window.localStorage.getItem(ACTIVE_USER_KEY);
@@ -478,177 +559,291 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           setActiveProfileIdState(savedFounder);
         }
       } catch {
-        setError("Gagal membaca data lokal browser. Coba muat ulang.");
+        // Pertahankan starter dataset
       } finally {
+        hasHydratedDataRef.current = true;
         setIsLoading(false);
       }
       return;
     }
 
-    const supabase = createClient();
-    if (!supabase) {
+    if (isPublicSystemRoute) {
       setIsLoading(false);
       return;
     }
 
     try {
-      const authRes = await supabase.auth.getUser();
-      if (!authRes.data.user) {
-        setIsAuthenticated(false);
-        setDataset(createEmptyWorkspaceDataset());
+      const cacheRaw = window.localStorage.getItem(LOCAL_SUPABASE_CACHE_KEY);
+      if (cacheRaw) {
+        const parsedCache = JSON.parse(cacheRaw) as {
+          userId?: string;
+          dataset?: WorkspaceDataset;
+        };
+        if (
+          parsedCache?.dataset &&
+          Array.isArray(parsedCache.dataset.profiles)
+        ) {
+          setDataset(normalizeCachedDataset(parsedCache.dataset));
+          if (parsedCache.userId) {
+            authUserIdRef.current = parsedCache.userId;
+            setActiveProfileIdState(parsedCache.userId);
+          }
+          setIsAuthenticated(true);
+          hasHydratedDataRef.current = true;
+          setIsLoading(false);
+        }
+      }
+    } catch {
+      // Abaikan cache korup, lanjutkan fetch Supabase
+    }
+  }, [isPublicSystemRoute, mode, normalizeCachedDataset]);
+
+  const loadWorkspace = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (mode === "local") {
         setIsLoading(false);
         return;
       }
 
-      setIsAuthenticated(true);
-
-      const [
-        profilesRes,
-        projectsRes,
-        milestonesRes,
-        tasksRes,
-        subtasksRes,
-        commentsRes,
-        linksRes,
-        paymentsRes,
-        activitiesRes,
-        eventsRes,
-        transactionsRes,
-      ] = await Promise.all([
-        supabase.from("profiles").select("*").order("full_name"),
-        supabase.from("projects").select("*").order("created_at", { ascending: false }),
-        supabase.from("milestones").select("*").order("position"),
-        supabase.from("tasks").select("*").order("position"),
-        supabase.from("task_subtasks").select("*").order("position"),
-        supabase.from("task_comments").select("*").order("created_at"),
-        supabase.from("project_links").select("*").order("created_at", { ascending: false }),
-        supabase.from("project_payments").select("*").order("created_at"),
-        supabase
-          .from("activity_logs")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(100),
-        supabase.from("calendar_events").select("*").order("start_date"),
-        supabase
-          .from("finance_transactions")
-          .select("*")
-          .order("transaction_date", { ascending: false }),
-      ]);
-
-      const firstErr =
-        profilesRes.error ||
-        projectsRes.error ||
-        milestonesRes.error ||
-        tasksRes.error ||
-        subtasksRes.error ||
-        commentsRes.error ||
-        linksRes.error ||
-        paymentsRes.error ||
-        activitiesRes.error;
-
-      if (firstErr) {
-        throw new Error(firstErr.message);
+      if (isPublicSystemRoute) {
+        setIsLoading(false);
+        return;
       }
 
-      let loadedEvents: CalendarEvent[] = [];
-      if (!eventsRes.error) {
-        eventsTableReadyRef.current = true;
-        loadedEvents = (eventsRes.data ?? []) as CalendarEvent[];
-      } else {
-        eventsTableReadyRef.current = false;
-        try {
-          const fallbackRaw = window.localStorage.getItem(
-            LOCAL_EVENTS_FALLBACK_KEY
-          );
-          if (fallbackRaw) {
-            const parsedFallback = JSON.parse(fallbackRaw);
-            if (Array.isArray(parsedFallback)) {
-              loadedEvents = parsedFallback as CalendarEvent[];
-            }
-          }
-        } catch {
-          loadedEvents = [];
+      const supabase = createClient();
+      if (!supabase) {
+        setIsLoading(false);
+        return;
+      }
+
+      if (!opts?.silent && !hasHydratedDataRef.current) {
+        setIsLoading(true);
+      }
+      setError(null);
+
+      try {
+        let user = (await supabase.auth.getSession()).data.session?.user ?? null;
+        if (!user) {
+          const authRes = await supabase.auth.getUser();
+          user = authRes.data.user;
         }
-      }
 
-      let loadedTransactions: FinanceTransaction[] = [];
-      if (!transactionsRes.error) {
-        transactionsTableReadyRef.current = true;
-        loadedTransactions = (
-          (transactionsRes.data ?? []) as FinanceTransaction[]
-        ).map((item) => ({
-          ...item,
-          amount: Number(item.amount),
-        }));
-      } else {
-        transactionsTableReadyRef.current = false;
-        try {
-          const fallbackRaw = window.localStorage.getItem(
-            LOCAL_TRANSACTIONS_FALLBACK_KEY
-          );
-          if (fallbackRaw) {
-            const parsedFallback = JSON.parse(fallbackRaw);
-            if (Array.isArray(parsedFallback)) {
-              loadedTransactions = (
-                parsedFallback as FinanceTransaction[]
-              ).map((item) => ({
-                ...item,
-                amount: Number(item.amount),
-              }));
-            }
+        if (!user) {
+          setIsAuthenticated(false);
+          authUserIdRef.current = null;
+          hasHydratedDataRef.current = false;
+          setDataset(createEmptyWorkspaceDataset());
+          try {
+            window.localStorage.removeItem(LOCAL_SUPABASE_CACHE_KEY);
+          } catch {
+            // Abaikan error storage
           }
-        } catch {
-          loadedTransactions = [];
+          setIsLoading(false);
+          return;
         }
-      }
 
-      const loadedProfiles = (profilesRes.data ?? []) as Profile[];
-      const previewFallback = readPortalPreviewFallback();
-      const invoiceFallback = readInvoiceDetailsFallback();
-      const loadedProjects = ((projectsRes.data ?? []) as Project[]).map(
-        (p) => ({
-          ...p,
-          show_preview_in_portal:
-            typeof p.show_preview_in_portal === "boolean"
-              ? p.show_preview_in_portal
-              : (previewFallback[p.id]?.show_preview_in_portal ?? false),
-          portal_preview_url:
-            p.portal_preview_url !== undefined
-              ? p.portal_preview_url
-              : (previewFallback[p.id]?.portal_preview_url ?? null),
-        })
-      );
-      setDataset({
-        profiles: loadedProfiles,
-        projects: loadedProjects,
-        milestones: (milestonesRes.data ?? []) as Milestone[],
-        tasks: (tasksRes.data ?? []) as Task[],
-        subtasks: (subtasksRes.data ?? []) as TaskSubtask[],
-        comments: (commentsRes.data ?? []) as TaskComment[],
-        links: (linksRes.data ?? []) as ProjectLink[],
-        payments: ((paymentsRes.data ?? []) as ProjectPayment[]).map((item) =>
-          normalizePayment(item, invoiceFallback)
-        ),
-        transactions: loadedTransactions,
-        events: loadedEvents,
-        activities: (activitiesRes.data ?? []) as ActivityLog[],
-      });
+        authUserIdRef.current = user.id;
+        setIsAuthenticated(true);
 
-      if (authRes.data.user?.id) {
-        setActiveProfileIdState(authRes.data.user.id);
-      } else if (loadedProfiles[0]) {
-        setActiveProfileIdState(loadedProfiles[0].id);
+        const [
+          profilesRes,
+          projectsRes,
+          milestonesRes,
+          tasksRes,
+          subtasksRes,
+          commentsRes,
+          linksRes,
+          paymentsRes,
+          activitiesRes,
+          eventsRes,
+          transactionsRes,
+        ] = await Promise.all([
+          supabase.from("profiles").select("*").order("full_name"),
+          supabase
+            .from("projects")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          supabase.from("milestones").select("*").order("position"),
+          supabase.from("tasks").select("*").order("position"),
+          supabase.from("task_subtasks").select("*").order("position"),
+          supabase.from("task_comments").select("*").order("created_at"),
+          supabase
+            .from("project_links")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          supabase.from("project_payments").select("*").order("created_at"),
+          supabase
+            .from("activity_logs")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(100),
+          supabase.from("calendar_events").select("*").order("start_date"),
+          supabase
+            .from("finance_transactions")
+            .select("*")
+            .order("transaction_date", { ascending: false }),
+        ]);
+
+        const firstErr =
+          profilesRes.error ||
+          projectsRes.error ||
+          milestonesRes.error ||
+          tasksRes.error ||
+          subtasksRes.error ||
+          commentsRes.error ||
+          linksRes.error ||
+          paymentsRes.error ||
+          activitiesRes.error;
+
+        if (firstErr) {
+          throw new Error(firstErr.message);
+        }
+
+        let loadedEvents: CalendarEvent[] = [];
+        if (!eventsRes.error) {
+          eventsTableReadyRef.current = true;
+          loadedEvents = (eventsRes.data ?? []) as CalendarEvent[];
+        } else {
+          eventsTableReadyRef.current = false;
+          try {
+            const fallbackRaw = window.localStorage.getItem(
+              LOCAL_EVENTS_FALLBACK_KEY
+            );
+            if (fallbackRaw) {
+              const parsedFallback = JSON.parse(fallbackRaw);
+              if (Array.isArray(parsedFallback)) {
+                loadedEvents = parsedFallback as CalendarEvent[];
+              }
+            }
+          } catch {
+            loadedEvents = [];
+          }
+        }
+
+        let loadedTransactions: FinanceTransaction[] = [];
+        if (!transactionsRes.error) {
+          transactionsTableReadyRef.current = true;
+          loadedTransactions = (
+            (transactionsRes.data ?? []) as FinanceTransaction[]
+          ).map((item) => ({
+            ...item,
+            amount: Number(item.amount),
+          }));
+        } else {
+          transactionsTableReadyRef.current = false;
+          try {
+            const fallbackRaw = window.localStorage.getItem(
+              LOCAL_TRANSACTIONS_FALLBACK_KEY
+            );
+            if (fallbackRaw) {
+              const parsedFallback = JSON.parse(fallbackRaw);
+              if (Array.isArray(parsedFallback)) {
+                loadedTransactions = (
+                  parsedFallback as FinanceTransaction[]
+                ).map((item) => ({
+                  ...item,
+                  amount: Number(item.amount),
+                }));
+              }
+            }
+          } catch {
+            loadedTransactions = [];
+          }
+        }
+
+        let loadedProfiles = (profilesRes.data ?? []) as Profile[];
+
+        // Self-healing profil apabila akun auth belum punya baris di public.profiles
+        if (!loadedProfiles.some((p) => p.id === user.id)) {
+          const metaName =
+            typeof user.user_metadata?.full_name === "string" &&
+            user.user_metadata.full_name.trim()
+              ? user.user_metadata.full_name.trim()
+              : user.email?.split("@")[0] || "Founder Zevora";
+          const nowIso = new Date().toISOString();
+          const selfProfile: Profile = {
+            id: user.id,
+            full_name: metaName,
+            avatar_url: null,
+            specialties: ["Fullstack"],
+            daily_status: null,
+            weekly_capacity_points: 20,
+            is_active: true,
+            created_at: nowIso,
+            updated_at: nowIso,
+          };
+          loadedProfiles = [selfProfile, ...loadedProfiles];
+          void supabase
+            .from("profiles")
+            .upsert(
+              {
+                id: selfProfile.id,
+                full_name: selfProfile.full_name,
+                specialties: selfProfile.specialties,
+              },
+              { onConflict: "id", ignoreDuplicates: true }
+            )
+            .then(() => {});
+        }
+
+        const previewFallback = readPortalPreviewFallback();
+        const invoiceFallback = readInvoiceDetailsFallback();
+        const loadedProjects = ((projectsRes.data ?? []) as Project[]).map(
+          (p) => ({
+            ...p,
+            show_preview_in_portal:
+              typeof p.show_preview_in_portal === "boolean"
+                ? p.show_preview_in_portal
+                : (previewFallback[p.id]?.show_preview_in_portal ?? false),
+            portal_preview_url:
+              p.portal_preview_url !== undefined
+                ? p.portal_preview_url
+                : (previewFallback[p.id]?.portal_preview_url ?? null),
+          })
+        );
+
+        const nextDataset: WorkspaceDataset = {
+          profiles: loadedProfiles,
+          projects: loadedProjects,
+          milestones: (milestonesRes.data ?? []) as Milestone[],
+          tasks: (tasksRes.data ?? []) as Task[],
+          subtasks: (subtasksRes.data ?? []) as TaskSubtask[],
+          comments: (commentsRes.data ?? []) as TaskComment[],
+          links: (linksRes.data ?? []) as ProjectLink[],
+          payments: ((paymentsRes.data ?? []) as ProjectPayment[]).map((item) =>
+            normalizePayment(item, invoiceFallback)
+          ),
+          transactions: loadedTransactions,
+          events: loadedEvents,
+          activities: (activitiesRes.data ?? []) as ActivityLog[],
+        };
+
+        setDataset(nextDataset);
+        hasHydratedDataRef.current = true;
+        setActiveProfileIdState(user.id);
+
+        try {
+          window.localStorage.setItem(
+            LOCAL_SUPABASE_CACHE_KEY,
+            JSON.stringify({ userId: user.id, dataset: nextDataset })
+          );
+        } catch {
+          // Abaikan jika kuota storage penuh
+        }
+      } catch (err) {
+        if (!hasHydratedDataRef.current) {
+          setError(
+            err instanceof Error
+              ? `Gagal memuat data dari Supabase: ${err.message}`
+              : "Gagal memuat data dari Supabase."
+          );
+        }
+      } finally {
+        setIsLoading(false);
       }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? `Gagal memuat data dari Supabase: ${err.message}`
-          : "Gagal memuat data dari Supabase."
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [mode]);
+    },
+    [isPublicSystemRoute, mode]
+  );
 
   useEffect(() => {
     void loadWorkspace();
@@ -656,7 +851,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   // Sinkronkan ulang data saat status login Supabase berubah
   useEffect(() => {
-    if (mode !== "supabase") return;
+    if (mode !== "supabase" || isPublicSystemRoute) return;
     const supabase = createClient();
     if (!supabase) return;
 
@@ -664,67 +859,87 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN") {
-        void loadWorkspace();
+        void loadWorkspace({ silent: true });
       } else if (event === "SIGNED_OUT") {
         setIsAuthenticated(false);
+        authUserIdRef.current = null;
+        hasHydratedDataRef.current = false;
         setDataset(createEmptyWorkspaceDataset());
+        try {
+          window.localStorage.removeItem(LOCAL_SUPABASE_CACHE_KEY);
+        } catch {
+          // Abaikan
+        }
       }
     });
 
     return () => {
       subscription.unsubscribe();
     };
-  }, [mode, loadWorkspace]);
+  }, [isPublicSystemRoute, mode, loadWorkspace]);
 
-  // Realtime subscription saat Supabase aktif
+  // Realtime subscription saat Supabase aktif (silent + debounce 350ms, tanpa loading screen)
   useEffect(() => {
-    if (mode !== "supabase" || !isAuthenticated) return;
+    if (mode !== "supabase" || !isAuthenticated || isPublicSystemRoute) return;
     const supabase = createClient();
     if (!supabase) return;
+
+    const scheduleSilentRefresh = () => {
+      if (realtimeTimerRef.current) {
+        clearTimeout(realtimeTimerRef.current);
+      }
+      realtimeTimerRef.current = setTimeout(() => {
+        void loadWorkspace({ silent: true });
+      }, 350);
+    };
 
     const channel = supabase
       .channel("zevora-workspace-realtime")
       .on(
         "postgres_changes",
+        { event: "*", schema: "public", table: "projects" },
+        scheduleSilentRefresh
+      )
+      .on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "tasks" },
-        () => {
-          void loadWorkspace();
-        }
+        scheduleSilentRefresh
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "milestones" },
-        () => {
-          void loadWorkspace();
-        }
+        scheduleSilentRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "project_payments" },
+        scheduleSilentRefresh
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "activity_logs" },
-        () => {
-          void loadWorkspace();
-        }
+        scheduleSilentRefresh
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "calendar_events" },
-        () => {
-          void loadWorkspace();
-        }
+        scheduleSilentRefresh
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "finance_transactions" },
-        () => {
-          void loadWorkspace();
-        }
+        scheduleSilentRefresh
       )
       .subscribe();
 
     return () => {
+      if (realtimeTimerRef.current) {
+        clearTimeout(realtimeTimerRef.current);
+        realtimeTimerRef.current = null;
+      }
       void supabase.removeChannel(channel).catch(() => {});
     };
-  }, [mode, isAuthenticated, loadWorkspace]);
+  }, [isPublicSystemRoute, mode, isAuthenticated, loadWorkspace]);
 
   // Shortcut global Cmd+K / Ctrl+K untuk Spotlight
   useEffect(() => {
@@ -781,10 +996,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       action: string,
       metadata: Record<string, string | number | boolean | null> = {}
     ) => {
+      const safeActorId =
+        mode === "supabase"
+          ? resolveSupabaseUserId(activeProfile.id)
+          : activeProfile.id;
+
       const entry: ActivityLog = {
         id: generateId(),
         project_id: projectId,
-        actor_id: activeProfile.id,
+        actor_id: safeActorId || activeProfile.id,
         entity_type: entityType,
         entity_id: entityId,
         action,
@@ -797,13 +1017,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         activities: [entry, ...prev.activities].slice(0, 150),
       }));
 
-      if (mode === "supabase") {
+      if (mode === "supabase" && safeActorId && isValidUuid(entry.entity_id)) {
         const supabase = createClient();
         if (supabase) {
           await supabase.from("activity_logs").insert({
             id: entry.id,
             project_id: entry.project_id,
-            actor_id: entry.actor_id,
+            actor_id: safeActorId,
             entity_type: entry.entity_type,
             entity_id: entry.entity_id,
             action: entry.action,
@@ -812,16 +1032,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [activeProfile.id, mode, mutateDataset]
+    [activeProfile.id, mode, mutateDataset, resolveSupabaseUserId]
   );
 
   const createProject = useCallback(
     async (input: CreateProjectInput): Promise<Project> => {
       const now = new Date().toISOString();
       const baseSlug = slugify(input.client_name || input.name);
-      const uniqueSlug = dataset.projects.some((p) => p.slug === baseSlug)
-        ? `${baseSlug}-${Math.floor(Math.random() * 90 + 10)}`
-        : baseSlug;
+      let uniqueSlug = baseSlug;
+      let attempts = 0;
+      while (
+        dataset.projects.some((p) => p.slug === uniqueSlug) &&
+        attempts < 10
+      ) {
+        uniqueSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+        attempts += 1;
+      }
 
       const project: Project = {
         id: generateId(),
@@ -850,16 +1076,40 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          const { error: insertErr } = await supabase
+          let payloadToInsert: Record<string, unknown> = { ...project };
+          let { error: insertErr } = await supabase
             .from("projects")
-            .insert(project);
+            .insert(payloadToInsert);
+
           if (insertErr && isMissingPortalPreviewColumnError(insertErr)) {
             const {
               show_preview_in_portal: _ignoreShow,
               portal_preview_url: _ignoreUrl,
               ...baseProject
             } = project;
-            await supabase.from("projects").insert(baseProject);
+            payloadToInsert = { ...baseProject };
+            ({ error: insertErr } = await supabase
+              .from("projects")
+              .insert(payloadToInsert));
+          }
+
+          if (insertErr && insertErr.code === "23505") {
+            const fallbackSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+            project.slug = fallbackSlug;
+            payloadToInsert.slug = fallbackSlug;
+            mutateDataset((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) =>
+                p.id === project.id ? { ...p, slug: fallbackSlug } : p
+              ),
+            }));
+            ({ error: insertErr } = await supabase
+              .from("projects")
+              .insert(payloadToInsert));
+          }
+
+          if (insertErr) {
+            reportSupabaseError("Gagal menyimpan proyek", insertErr);
           }
         }
       }
@@ -872,7 +1122,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       );
       return project;
     },
-    [dataset.projects, logActivity, mode, mutateDataset]
+    [dataset.projects, logActivity, mode, mutateDataset, reportSupabaseError]
   );
 
   const updateProject = useCallback(
@@ -910,7 +1160,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          const { error: updateErr } = await supabase
+          let { error: updateErr } = await supabase
             .from("projects")
             .update(patch)
             .eq("id", projectId);
@@ -922,16 +1172,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               ...basePatch
             } = patch;
             if (Object.keys(basePatch).length > 0) {
-              await supabase
+              ({ error: updateErr } = await supabase
                 .from("projects")
                 .update(basePatch)
-                .eq("id", projectId);
+                .eq("id", projectId));
+            } else {
+              updateErr = null;
             }
+          }
+
+          if (updateErr) {
+            reportSupabaseError("Gagal memperbarui proyek", updateErr);
           }
         }
       }
     },
-    [dataset.projects, mode, mutateDataset]
+    [dataset.projects, mode, mutateDataset, reportSupabaseError]
   );
 
   const deleteProject = useCallback(
@@ -951,6 +1207,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           links: prev.links.filter((l) => l.project_id !== projectId),
           payments: prev.payments.filter((pay) => pay.project_id !== projectId),
           events: prev.events.filter((ev) => ev.project_id !== projectId),
+          transactions: prev.transactions.map((trx) =>
+            trx.project_id === projectId ? { ...trx, project_id: null } : trx
+          ),
           activities: prev.activities.filter((a) => a.project_id !== projectId),
         };
       });
@@ -958,7 +1217,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("projects").delete().eq("id", projectId);
+          const { error: deleteErr } = await supabase
+            .from("projects")
+            .delete()
+            .eq("id", projectId);
+          if (deleteErr) {
+            reportSupabaseError("Gagal menghapus proyek", deleteErr);
+          }
         }
       }
 
@@ -971,7 +1236,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         );
       }
     },
-    [dataset.projects, logActivity, mode, mutateDataset]
+    [dataset.projects, logActivity, mode, mutateDataset, reportSupabaseError]
   );
 
   const regeneratePortalToken = useCallback(
@@ -1078,12 +1343,23 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       );
       const maxPos = sameCol.reduce((acc, item) => Math.max(acc, item.position), 0);
 
+      const safeAssigneeId =
+        mode === "supabase"
+          ? isValidUuid(input.assignee_id)
+            ? input.assignee_id!.trim()
+            : null
+          : input.assignee_id || null;
+      const safeCreatedBy =
+        mode === "supabase"
+          ? resolveSupabaseUserId(activeProfile.id)
+          : activeProfile.id;
+
       const task: Task = {
         id: generateId(),
         project_id: input.project_id,
         milestone_id: input.milestone_id || null,
-        assignee_id: input.assignee_id || null,
-        created_by: activeProfile.id,
+        assignee_id: safeAssigneeId,
+        created_by: safeCreatedBy,
         title: input.title.trim(),
         description: input.description?.trim() || null,
         status: input.status,
@@ -1106,7 +1382,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("tasks").insert(task);
+          const { error: insertErr } = await supabase.from("tasks").insert(task);
+          if (insertErr) {
+            reportSupabaseError("Gagal menyimpan task", insertErr);
+          }
         }
       }
 
@@ -1118,7 +1397,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       );
       return task;
     },
-    [activeProfile.id, dataset.tasks, logActivity, mode, mutateDataset]
+    [
+      activeProfile.id,
+      dataset.tasks,
+      logActivity,
+      mode,
+      mutateDataset,
+      reportSupabaseError,
+      resolveSupabaseUserId,
+    ]
   );
 
   const updateTask = useCallback(
@@ -1126,6 +1413,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       const existing = dataset.tasks.find((t) => t.id === taskId);
       const computedPatch: Partial<Task> = { ...patch, updated_at: now };
+
+      if (mode === "supabase" && patch.assignee_id !== undefined) {
+        computedPatch.assignee_id = isValidUuid(patch.assignee_id)
+          ? patch.assignee_id!.trim()
+          : null;
+      }
 
       if (patch.status === "done" && existing?.status !== "done") {
         computedPatch.completed_at = now;
@@ -1143,11 +1436,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("tasks").update(computedPatch).eq("id", taskId);
+          const { error: updateErr } = await supabase
+            .from("tasks")
+            .update(computedPatch)
+            .eq("id", taskId);
+          if (updateErr) {
+            reportSupabaseError("Gagal memperbarui task", updateErr);
+          }
         }
       }
     },
-    [dataset.tasks, mode, mutateDataset]
+    [dataset.tasks, mode, mutateDataset, reportSupabaseError]
   );
 
   const moveTaskStatus = useCallback(
@@ -1277,10 +1576,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const trimmed = body.trim();
       if (!trimmed) return;
       const now = new Date().toISOString();
+      const safeAuthorId =
+        mode === "supabase"
+          ? resolveSupabaseUserId(activeProfile.id)
+          : activeProfile.id;
+
+      if (mode === "supabase" && !safeAuthorId) {
+        reportSupabaseError("Gagal mengirim komentar", {
+          message: "Sesi pengguna belum siap.",
+        });
+        return;
+      }
+
       const comment: TaskComment = {
         id: generateId(),
         task_id: taskId,
-        author_id: activeProfile.id,
+        author_id: safeAuthorId || activeProfile.id,
         body: trimmed,
         created_at: now,
         updated_at: now,
@@ -1294,11 +1605,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("task_comments").insert(comment);
+          const { error: insertErr } = await supabase
+            .from("task_comments")
+            .insert(comment);
+          if (insertErr) {
+            reportSupabaseError("Gagal mengirim komentar", insertErr);
+          }
         }
       }
     },
-    [activeProfile.id, mode, mutateDataset]
+    [
+      activeProfile.id,
+      mode,
+      mutateDataset,
+      reportSupabaseError,
+      resolveSupabaseUserId,
+    ]
   );
 
   const deleteComment = useCallback(
@@ -1311,15 +1633,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("task_comments").delete().eq("id", commentId);
+          const { error: delErr } = await supabase
+            .from("task_comments")
+            .delete()
+            .eq("id", commentId);
+          if (delErr) {
+            reportSupabaseError("Gagal menghapus komentar", delErr);
+          }
         }
       }
     },
-    [mode, mutateDataset]
+    [mode, mutateDataset, reportSupabaseError]
   );
 
   const createLink = useCallback(
     async (input: CreateLinkInput) => {
+      const safeCreatedBy =
+        mode === "supabase"
+          ? resolveSupabaseUserId(activeProfile.id)
+          : activeProfile.id;
+
       const link: ProjectLink = {
         id: generateId(),
         project_id: input.project_id,
@@ -1327,7 +1660,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         label: input.label.trim(),
         url: input.url.trim(),
         notes: input.notes?.trim() || null,
-        created_by: activeProfile.id,
+        created_by: safeCreatedBy,
         created_at: new Date().toISOString(),
       };
 
@@ -1339,7 +1672,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase") {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("project_links").insert(link);
+          const { error: insertErr } = await supabase
+            .from("project_links")
+            .insert(link);
+          if (insertErr) {
+            reportSupabaseError("Gagal menyimpan tautan", insertErr);
+          }
         }
       }
 
@@ -1350,7 +1688,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         `Menyimpan tautan "${link.label}" di Vault`
       );
     },
-    [activeProfile.id, logActivity, mode, mutateDataset]
+    [
+      activeProfile.id,
+      logActivity,
+      mode,
+      mutateDataset,
+      reportSupabaseError,
+      resolveSupabaseUserId,
+    ]
   );
 
   const deleteLink = useCallback(
@@ -1592,7 +1937,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         start_time: input.start_time?.trim() || null,
         end_time: input.end_time?.trim() || null,
         notes: input.notes?.trim() || null,
-        created_by: activeProfile.id,
+        created_by:
+          mode === "supabase"
+            ? resolveSupabaseUserId(activeProfile.id)
+            : activeProfile.id,
         created_at: now,
         updated_at: now,
       };
@@ -1714,10 +2062,21 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       input: CreateFinanceTransactionInput
     ): Promise<FinanceTransaction> => {
       const now = new Date().toISOString();
+      const safeFounderId =
+        mode === "supabase"
+          ? isValidUuid(input.founder_id)
+            ? input.founder_id!.trim()
+            : null
+          : input.founder_id || null;
+      const safeCreatedBy =
+        mode === "supabase"
+          ? resolveSupabaseUserId(activeProfile.id)
+          : activeProfile.id;
+
       const entry: FinanceTransaction = {
         id: generateId(),
         project_id: input.project_id || null,
-        founder_id: input.founder_id || null,
+        founder_id: safeFounderId,
         type: input.type,
         category: input.category,
         title: input.title.trim(),
@@ -1726,7 +2085,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         transaction_date: input.transaction_date,
         status: input.status || "completed",
         notes: input.notes?.trim() || null,
-        created_by: activeProfile.id,
+        created_by: safeCreatedBy,
         created_at: now,
         updated_at: now,
       };
@@ -1745,7 +2104,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase" && transactionsTableReadyRef.current) {
         const supabase = createClient();
         if (supabase) {
-          await supabase.from("finance_transactions").insert(entry);
+          const { error: insertErr } = await supabase
+            .from("finance_transactions")
+            .insert(entry);
+          if (insertErr) {
+            reportSupabaseError("Gagal mencatat mutasi keuangan", insertErr);
+          }
         }
       }
 
@@ -1763,6 +2127,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       mode,
       mutateDataset,
       persistFallbackTransactions,
+      reportSupabaseError,
+      resolveSupabaseUserId,
     ]
   );
 
@@ -1773,6 +2139,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         ...patch,
         updated_at: now,
       };
+
+      if (mode === "supabase" && patch.founder_id !== undefined) {
+        computedPatch.founder_id = isValidUuid(patch.founder_id)
+          ? patch.founder_id!.trim()
+          : null;
+      }
 
       mutateDataset((prev) => {
         const nextTransactions = prev.transactions.map((trx) =>
@@ -1790,14 +2162,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (mode === "supabase" && transactionsTableReadyRef.current) {
         const supabase = createClient();
         if (supabase) {
-          await supabase
+          const { error: updateErr } = await supabase
             .from("finance_transactions")
             .update(computedPatch)
             .eq("id", transactionId);
+          if (updateErr) {
+            reportSupabaseError("Gagal memperbarui mutasi keuangan", updateErr);
+          }
         }
       }
     },
-    [mode, mutateDataset, persistFallbackTransactions]
+    [mode, mutateDataset, persistFallbackTransactions, reportSupabaseError]
   );
 
   const deleteTransaction = useCallback(
@@ -1864,7 +2239,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     mode,
     isLoading,
     error,
-    retryLoad: () => void loadWorkspace(),
+    mutationError,
+    clearMutationError,
+    retryLoad: () => void loadWorkspace({ silent: false }),
 
     profiles: dataset.profiles,
     activeProfile,

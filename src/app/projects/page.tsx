@@ -21,7 +21,7 @@ import {
   PHASE_MAP,
   type ProjectPhase,
 } from "@/types/zevora";
-import { cn, formatShortDate } from "@/lib/utils";
+import { calculateProjectProgress, cn, formatShortDate } from "@/lib/utils";
 
 const PHASE_FILTERS: { value: "all" | ProjectPhase; label: string }[] = [
   { value: "all", label: "Semua Fase" },
@@ -31,6 +31,7 @@ const PHASE_FILTERS: { value: "all" | ProjectPhase; label: string }[] = [
   { value: "qa", label: "QA & Testing" },
   { value: "handover", label: "Handover" },
   { value: "completed", label: "Selesai" },
+  { value: "paused", label: "Dijeda" },
 ];
 
 export default function ProjectsPage() {
@@ -39,6 +40,7 @@ export default function ProjectsPage() {
     error,
     retryLoad,
     projects,
+    milestones,
     tasks,
     openCreateProject,
   } = useWorkspace();
@@ -157,13 +159,17 @@ export default function ProjectsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
           {filteredProjects.map((project) => {
             const projTasks = tasks.filter((t) => t.project_id === project.id);
+            const projMilestones = milestones.filter(
+              (m) => m.project_id === project.id
+            );
             const doneCount = projTasks.filter(
               (t) => t.status === "done"
             ).length;
-            const pct =
-              projTasks.length > 0
-                ? Math.round((doneCount / projTasks.length) * 100)
-                : 0;
+            const { pct } = calculateProjectProgress(
+              project.phase,
+              projTasks,
+              projMilestones
+            );
 
             return (
               <SurfaceCard

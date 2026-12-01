@@ -31,6 +31,7 @@ import {
   TASK_STATUS_LIST,
 } from "@/types/zevora";
 import {
+  calculateProjectProgress,
   cn,
   formatRelativeTime,
   formatShortDate,
@@ -45,6 +46,7 @@ export default function TodayDashboardPage() {
     profiles,
     activeProfile,
     projects,
+    milestones,
     tasks,
     activities,
     openTaskDetail,
@@ -437,13 +439,17 @@ export default function TodayDashboardPage() {
               const projTasks = tasks.filter(
                 (t) => t.project_id === project.id
               );
+              const projMilestones = milestones.filter(
+                (m) => m.project_id === project.id
+              );
               const doneTasks = projTasks.filter(
                 (t) => t.status === "done"
               ).length;
-              const pct =
-                projTasks.length > 0
-                  ? Math.round((doneTasks / projTasks.length) * 100)
-                  : 0;
+              const { pct } = calculateProjectProgress(
+                project.phase,
+                projTasks,
+                projMilestones
+              );
 
               return (
                 <Link

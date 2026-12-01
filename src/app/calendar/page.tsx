@@ -35,6 +35,7 @@ export default function CalendarPage() {
     tasks,
     milestones,
     projects,
+    payments,
     openTaskDetail,
   } = useWorkspace();
 
@@ -137,8 +138,29 @@ export default function CalendarPage() {
       });
     }
 
+    for (const pay of payments) {
+      if (!pay.due_date || pay.status === "paid") continue;
+      if (pay.due_date < todayKey || pay.due_date > next7Key) continue;
+      const proj = projectById.get(pay.project_id);
+      items.push({
+        id: `up-pay-${pay.id}`,
+        entityId: pay.id,
+        source: "payment",
+        title: `Termin: ${pay.label}`,
+        startDate: pay.due_date,
+        endDate: pay.due_date,
+        startTime: null,
+        endTime: null,
+        level: pay.status === "invoiced" ? "warning" : "info",
+        projectId: pay.project_id,
+        projectSlug: proj?.slug,
+        clientName: proj?.client_name,
+        subtitle: proj ? proj.client_name : "Termin Proyek",
+      });
+    }
+
     return sortCalendarItems(items);
-  }, [events, tasks, milestones, projects]);
+  }, [events, tasks, milestones, projects, payments]);
 
   if (isLoading) {
     return <LoadingState label="Menyiapkan kalender jadwal proyek..." />;

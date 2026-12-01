@@ -3,7 +3,12 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname.startsWith("/_next/") || pathname.startsWith("/__nextjs")) {
+  if (
+    pathname.startsWith("/_next/") ||
+    pathname.startsWith("/__nextjs") ||
+    pathname.startsWith("/portal/") ||
+    pathname.startsWith("/api/portal/")
+  ) {
     return NextResponse.next({ request });
   }
 
@@ -22,6 +27,18 @@ export async function updateSession(request: NextRequest) {
 
   // Jika Supabase belum dikonfigurasi, izinkan Mode Preview Lokal berjalan langsung
   if (!supabaseUrl || !supabaseAnonKey) {
+    return NextResponse.next({ request });
+  }
+
+  // Percepat prefetch <Link> ketika cookie sesi Supabase sudah tersedia
+  const isPrefetch =
+    request.headers.get("purpose") === "prefetch" ||
+    request.headers.get("next-router-prefetch") === "1";
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+
+  if (isPrefetch && hasSessionCookie && pathname !== "/login") {
     return NextResponse.next({ request });
   }
 
@@ -52,10 +69,13 @@ export async function updateSession(request: NextRequest) {
     user = null;
   }
 
-  const isPublicRoute =
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/portal/") ||
-    pathname.startsWith("/api/portal/");
+  if (user && pathname === "/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    return NextResponse.redirect(url);
+  }
+
+  const isPublicRoute = pathname.startsWith("/login");
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone();

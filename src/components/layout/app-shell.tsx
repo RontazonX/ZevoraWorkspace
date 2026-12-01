@@ -55,6 +55,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const {
     mode,
+    mutationError,
+    clearMutationError,
     projects,
     profiles,
     activeProfile,
@@ -173,9 +175,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   aria-label={
                     theme === "dark"
-                      ? "Aktifkan Light Mode"
-                      : "Aktifkan Dark Mode"
+                      ? "Aktifkan Light Mode (perangkat ini)"
+                      : "Aktifkan Dark Mode (perangkat ini)"
                   }
+                  title="Ubah tema perangkat ini"
                   whileTap={TAP_TACTILE}
                   transition={SPRING_SNAPPY}
                   onClick={toggleTheme}
@@ -414,6 +417,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   size="sm"
                   variant="ghost"
                   onClick={async () => {
+                    try {
+                      window.localStorage.removeItem("zevora-supabase-cache-v1");
+                    } catch {
+                      // Abaikan
+                    }
                     const supabase = createClient();
                     if (supabase) {
                       await supabase.auth.signOut();
@@ -519,8 +527,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <motion.button
                 type="button"
                 aria-label={
-                  theme === "dark" ? "Aktifkan Light Mode" : "Aktifkan Dark Mode"
+                  theme === "dark"
+                    ? "Aktifkan Light Mode (perangkat ini)"
+                    : "Aktifkan Dark Mode (perangkat ini)"
                 }
+                title="Ubah tema perangkat ini"
                 whileTap={TAP_TACTILE}
                 transition={SPRING_SNAPPY}
                 onClick={toggleTheme}
@@ -587,6 +598,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Tutup
                 </SpringButton>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Alert Error Mutasi Server */}
+        {mutationError && (
+          <div className="px-4 lg:px-6 pt-1">
+            <div
+              role="alert"
+              className="max-w-[84rem] mx-auto flex items-center justify-between gap-3 px-4 py-2 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 text-xs text-red-800 dark:text-red-200"
+            >
+              <p className="font-medium">{mutationError}</p>
+              <button
+                type="button"
+                onClick={clearMutationError}
+                aria-label="Tutup pesan error"
+                className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
             </div>
           </div>
         )}
@@ -807,6 +838,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     variant="ghost"
                     onClick={async () => {
                       setMobileMenuOpen(false);
+                      try {
+                        window.localStorage.removeItem(
+                          "zevora-supabase-cache-v1"
+                        );
+                      } catch {
+                        // Abaikan
+                      }
                       const supabase = createClient();
                       if (supabase) {
                         await supabase.auth.signOut();
