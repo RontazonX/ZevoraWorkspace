@@ -11,7 +11,6 @@ import {
   MessageSquareText,
   Plus,
   RotateCcw,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import type {
@@ -20,6 +19,7 @@ import type {
 import { CustomSelect } from "@/components/ui/custom-select";
 import { SpringButton, SurfaceCard } from "@/components/ui/motion-primitives";
 import { EmptyState } from "@/components/ui/state-views";
+import { useToast } from "@/components/ui/toast";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
 import {
   CLIENT_ASSET_STATUS_MAP,
@@ -31,31 +31,26 @@ import {
 } from "@/types/zevora";
 import { cn, formatShortDate } from "@/lib/utils";
 
-const ASSET_PRESETS: { label: string; title: string; description: string }[] = [
+const ASSET_PRESETS: { title: string; description: string }[] = [
   {
-    label: "+ Logo & Brand Kit",
     title: "Logo & Brand Kit",
     description: "File logo SVG/PNG resolusi tinggi beserta warna utama brand.",
   },
   {
-    label: "+ Copywriting / Teks",
     title: "Copywriting & Teks Halaman",
     description:
       "Profil singkat perusahaan, deskripsi layanan, dan daftar pertanyaan FAQ.",
   },
   {
-    label: "+ Foto Produk & Tim",
-    title: "Foto Produk / Tim / Portfolio",
+    title: "Foto Produk & Tim",
     description: "Dokumentasi foto asli agar tidak memakai gambar placeholder.",
   },
   {
-    label: "+ Akses Domain & Hosting",
-    title: "Akses Domain / Hosting / Cloudflare",
+    title: "Akses Domain & Hosting",
     description: "Kredensial registrar domain untuk persiapan go-live website.",
   },
   {
-    label: "+ Kontak & Sosmed",
-    title: "Kontak Resmi, Alamat & Sosial Media",
+    title: "Kontak & Sosial Media",
     description: "Nomor WhatsApp bisnis, email resmi, lokasi maps, dan link sosmed.",
   },
 ];
@@ -93,6 +88,7 @@ export function ClientHubTab({
   deleteAssetRequest: (assetId: string) => Promise<void>;
   openTaskDetail: (taskId: string) => void;
 }) {
+  const { showToast } = useToast();
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [savedReplyId, setSavedReplyId] = useState<string | null>(null);
   const [convertingId, setConvertingId] = useState<string | null>(null);
@@ -101,6 +97,10 @@ export function ClientHubTab({
   const [assetTitle, setAssetTitle] = useState("");
   const [assetDesc, setAssetDesc] = useState("");
   const [assetSubmitting, setAssetSubmitting] = useState(false);
+  const [addingPresetTitle, setAddingPresetTitle] = useState<string | null>(
+    null
+  );
+  const [addingAllPresets, setAddingAllPresets] = useState(false);
 
   const allowRevisions = project.allow_client_revisions !== false;
   const revisionLimit =
@@ -145,15 +145,64 @@ export function ClientHubTab({
       });
       setAssetTitle("");
       setAssetDesc("");
+      showToast("Materi ditambahkan ke checklist client");
     } finally {
       setAssetSubmitting(false);
     }
   };
 
+  const isPresetAdded = (title: string) =>
+    projectAssets.some(
+      (a) => a.title.trim().toLowerCase() === title.trim().toLowerCase()
+    );
+
+  const unaddedPresets = ASSET_PRESETS.filter(
+    (preset) => !isPresetAdded(preset.title)
+  );
+
+  const handleAddPreset = async (preset: {
+    title: string;
+    description: string;
+  }) => {
+    if (addingPresetTitle || addingAllPresets || isPresetAdded(preset.title)) {
+      return;
+    }
+    setAddingPresetTitle(preset.title);
+    try {
+      await createAssetRequest({
+        project_id: project.id,
+        title: preset.title,
+        description: preset.description,
+      });
+      showToast(`${preset.title} ditambahkan ke checklist`);
+    } finally {
+      setAddingPresetTitle(null);
+    }
+  };
+
+  const handleAddAllPresets = async () => {
+    if (addingAllPresets || unaddedPresets.length === 0) return;
+    setAddingAllPresets(true);
+    try {
+      for (const preset of unaddedPresets) {
+        await createAssetRequest({
+          project_id: project.id,
+          title: preset.title,
+          description: preset.description,
+        });
+      }
+      showToast(
+        `${unaddedPresets.length} materi standar ditambahkan ke checklist`
+      );
+    } finally {
+      setAddingAllPresets(false);
+    }
+  };
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Kiri: Revisi & Feedback Client (7 cols) */}
-      <div className="lg:col-span-7 space-y-4">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Kiri: Revisi & Feedback Client (6 cols) */}
+      <div className="lg:col-span-6 space-y-4">
         <SurfaceCard className="p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
@@ -388,82 +437,140 @@ export function ClientHubTab({
         )}
       </div>
 
-      {/* Kanan: Checklist Kebutuhan Materi Client (5 cols) */}
-      <div className="lg:col-span-5 space-y-4">
-        <SurfaceCard className="p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="space-y-0.5">
-              <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50 flex items-center gap-2">
+      {/* Kanan: Checklist Kebutuhan Materi Client (6 cols) */}
+      <div className="lg:col-span-6 space-y-4">
+        <SurfaceCard className="p-6 space-y-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] flex items-center justify-center shrink-0">
                 <ListChecks
-                  className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                  className="w-4 h-4"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-                Checklist Materi Client
-              </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                Agar client tahu materi apa saja yang perlu dikirim via portal.
-              </p>
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-base sm:text-lg font-semibold text-zinc-950 dark:text-zinc-50 leading-snug">
+                  Checklist Materi Client
+                </h2>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  Agar client tahu materi apa saja yang perlu dikirim via portal.
+                </p>
+              </div>
             </div>
-            <span className="px-2.5 py-1 rounded-md text-xs font-semibold tabular-nums bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 shrink-0">
+            <span className="px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] border border-[#0071E3]/15 dark:border-[#0A84FF]/20 shrink-0">
               {approvedAssets}/{projectAssets.length} Diterima
             </span>
           </div>
 
-          {/* Preset Cepat */}
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              Tambah cepat materi standar:
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {ASSET_PRESETS.map((preset) => (
+          {/* Preset Materi Standar */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                Materi Standar
+              </p>
+              {unaddedPresets.length > 0 && (
                 <button
-                  key={preset.label}
                   type="button"
-                  onClick={() =>
-                    void createAssetRequest({
-                      project_id: project.id,
-                      title: preset.title,
-                      description: preset.description,
-                    })
-                  }
-                  className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-zinc-700 dark:text-zinc-200"
+                  disabled={addingAllPresets || addingPresetTitle !== null}
+                  onClick={() => void handleAddAllPresets()}
+                  className="text-xs font-semibold text-[#0071E3] dark:text-[#0A84FF] hover:underline disabled:opacity-50"
                 >
-                  {preset.label}
+                  {addingAllPresets ? "Menambahkan..." : "Tambah Semua"}
                 </button>
-              ))}
+              )}
+            </div>
+            <div className="space-y-2">
+              {ASSET_PRESETS.map((preset) => {
+                const isAdded = isPresetAdded(preset.title);
+                const isAddingThis = addingPresetTitle === preset.title;
+                return (
+                  <button
+                    key={preset.title}
+                    type="button"
+                    disabled={isAdded || isAddingThis || addingAllPresets}
+                    onClick={() => void handleAddPreset(preset)}
+                    className={cn(
+                      "min-h-[56px] w-full px-4 py-3 rounded-lg border text-left flex items-center justify-between gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40",
+                      isAdded
+                        ? "bg-black/[0.02] dark:bg-white/[0.02] border-black/5 dark:border-white/5 cursor-default"
+                        : "bg-black/[0.02] hover:bg-[#0071E3]/[0.05] dark:bg-white/[0.03] dark:hover:bg-[#0A84FF]/[0.08] border-black/10 hover:border-[#0071E3]/30 dark:border-white/10 dark:hover:border-[#0A84FF]/35 group cursor-pointer"
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-950 dark:text-zinc-50 truncate">
+                        {preset.title}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                        {preset.description}
+                      </p>
+                    </div>
+
+                    {isAdded ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] shrink-0">
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        Ditambahkan
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#0071E3]/10 text-[#0071E3] group-hover:bg-[#0071E3] group-hover:text-white dark:bg-[#0A84FF]/15 dark:text-[#0A84FF] dark:group-hover:bg-[#0A84FF] dark:group-hover:text-white transition-colors shrink-0">
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        {isAddingThis ? "Menambahkan..." : "Tambah"}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Form Custom */}
+          {/* Form Materi Kustom */}
           <form
             onSubmit={handleAddAsset}
-            className="pt-3 border-t border-black/5 dark:border-white/10 space-y-2.5"
+            className="pt-5 border-t border-black/5 dark:border-white/10 space-y-3.5"
           >
-            <input
-              type="text"
-              required
-              value={assetTitle}
-              onChange={(e) => setAssetTitle(e.target.value)}
-              placeholder="Nama materi yang dibutuhkan dari client..."
-              className="w-full min-h-[40px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
-            />
-            <input
-              type="text"
-              value={assetDesc}
-              onChange={(e) => setAssetDesc(e.target.value)}
-              placeholder="Keterangan singkat format / isi (opsional)..."
-              className="w-full min-h-[38px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
-            />
+            <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+              Tambah Materi Kustom
+            </p>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="asset-title-input"
+                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              >
+                Nama Materi
+              </label>
+              <input
+                id="asset-title-input"
+                type="text"
+                required
+                value={assetTitle}
+                onChange={(e) => setAssetTitle(e.target.value)}
+                placeholder="Nama materi yang dibutuhkan dari client..."
+                className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#0071E3]/30 focus:border-[#0071E3]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="asset-desc-input"
+                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              >
+                Keterangan Format / Isi (Opsional)
+              </label>
+              <input
+                id="asset-desc-input"
+                type="text"
+                value={assetDesc}
+                onChange={(e) => setAssetDesc(e.target.value)}
+                placeholder="Contoh: Format SVG/PNG transparan atau link Google Drive"
+                className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#0071E3]/30 focus:border-[#0071E3]"
+              />
+            </div>
             <SpringButton
               type="submit"
               variant="primary"
-              size="sm"
               disabled={assetSubmitting}
-              className="w-full"
+              className="w-full min-h-[44px]"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" aria-hidden="true" />
               Tambah ke Checklist Client
             </SpringButton>
           </form>
@@ -548,9 +655,9 @@ export function ClientHubTab({
                             status: "approved",
                           })
                         }
-                        className="text-emerald-700 dark:text-emerald-400"
+                        className="text-[#0071E3] dark:text-[#0A84FF]"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                         Tandai Diterima
                       </SpringButton>
                     )}
