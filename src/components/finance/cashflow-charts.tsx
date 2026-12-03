@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   SpringButton,
   SurfaceCard,
@@ -320,7 +321,7 @@ export function CashflowOverviewChart({
             {periodIncome > 0 && (
               <span
                 className={cn(
-                  "px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums",
+                  "inline-flex items-center justify-center h-[24px] px-2.5 rounded-md text-[11px] font-semibold leading-none tabular-nums",
                   periodNet >= 0
                     ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                     : "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
@@ -338,46 +339,47 @@ export function CashflowOverviewChart({
             <label htmlFor="cashflow-year" className="sr-only">
               Pilih tahun arus kas
             </label>
-            <select
+            <CustomSelect
               id="cashflow-year"
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="min-h-[36px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100 tabular-nums"
-            >
-              {availableYears.map((yr) => (
-                <option key={yr} value={yr}>
-                  {yr}
-                </option>
-              ))}
-            </select>
+              ariaLabel="Pilih tahun arus kas"
+              value={String(selectedYear)}
+              onChange={(val) => setSelectedYear(Number(val))}
+              align="right"
+              options={availableYears.map((yr) => ({
+                value: String(yr),
+                label: String(yr),
+              }))}
+              className="h-[36px] min-w-[88px] tabular-nums"
+            />
 
             <label htmlFor="cashflow-range" className="sr-only">
               Rentang bulan
             </label>
-            <select
+            <CustomSelect
               id="cashflow-range"
-              value={rangeMonths}
-              onChange={(e) =>
-                setRangeMonths(Number(e.target.value) === 6 ? 6 : 12)
-              }
-              className="min-h-[36px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-            >
-              <option value={12}>12 Bulan</option>
-              <option value={6}>6 Bulan</option>
-            </select>
+              ariaLabel="Rentang bulan"
+              value={String(rangeMonths)}
+              onChange={(val) => setRangeMonths(Number(val) === 6 ? 6 : 12)}
+              align="right"
+              options={[
+                { value: "12", label: "12 Bulan" },
+                { value: "6", label: "6 Bulan" },
+              ]}
+              className="h-[36px] min-w-[116px]"
+            />
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+          <div className="flex items-center gap-4 text-xs font-medium leading-none text-zinc-600 dark:text-zinc-400">
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="w-2.5 h-2.5 rounded-full bg-[#0071E3] dark:bg-[#0A84FF]"
+                className="w-2 h-2 rounded-full bg-[#0071E3] dark:bg-[#0A84FF] shrink-0"
                 aria-hidden="true"
               />
               Pemasukan
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="w-2.5 h-2.5 rounded-full bg-sky-400"
+                className="w-2 h-2 rounded-full bg-sky-400 shrink-0"
                 aria-hidden="true"
               />
               Pengeluaran
@@ -567,18 +569,19 @@ export function SpendingBreakdownCard({
           <label htmlFor="spending-period" className="sr-only">
             Periode pengeluaran
           </label>
-          <select
+          <CustomSelect
             id="spending-period"
+            ariaLabel="Periode pengeluaran"
             value={period}
-            onChange={(e) =>
-              setPeriod(e.target.value as "all" | "year" | "month")
-            }
-            className="min-h-[36px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-          >
-            <option value="all">Semua</option>
-            <option value="year">Tahun Ini</option>
-            <option value="month">Bulan Ini</option>
-          </select>
+            onChange={(val) => setPeriod(val as "all" | "year" | "month")}
+            align="right"
+            options={[
+              { value: "all", label: "Semua" },
+              { value: "year", label: "Tahun Ini" },
+              { value: "month", label: "Bulan Ini" },
+            ]}
+            className="h-[36px] min-w-[110px]"
+          />
         </div>
       </div>
 

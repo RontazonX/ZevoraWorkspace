@@ -28,6 +28,10 @@ import type {
   ActivityLog,
   CalendarEvent,
   CalendarEventLevel,
+  ClientAssetRequest,
+  ClientAssetStatus,
+  ClientRevision,
+  ClientRevisionStatus,
   FinanceCategory,
   FinanceTransaction,
   FinanceTransactionStatus,
@@ -39,6 +43,7 @@ import type {
   PaymentStatus,
   Profile,
   Project,
+  ProjectDiscoveryBrief,
   ProjectLink,
   ProjectPayment,
   ProjectPhase,
@@ -55,7 +60,10 @@ const LOCAL_SUPABASE_CACHE_KEY = "zevora-supabase-cache-v1";
 const LOCAL_EVENTS_FALLBACK_KEY = "zevora-calendar-events-v1";
 const LOCAL_TRANSACTIONS_FALLBACK_KEY = "zevora-finance-transactions-v1";
 const LOCAL_PORTAL_PREVIEW_FALLBACK_KEY = "zevora-portal-preview-fallback-v1";
+const LOCAL_PROJECT_DISCOVERY_FALLBACK_KEY = "zevora-project-discovery-v1";
 const LOCAL_INVOICE_DETAILS_FALLBACK_KEY = "zevora-invoice-details-v1";
+const LOCAL_REVISIONS_FALLBACK_KEY = "zevora-client-revisions-v1";
+const LOCAL_ASSETS_FALLBACK_KEY = "zevora-client-assets-v1";
 const ACTIVE_USER_KEY = "zevora-active-founder-v1";
 
 const useClientLayoutEffect =
@@ -67,6 +75,10 @@ type InvoiceDetailsFallbackEntry = {
   discount_amount?: number;
   tax_percent?: number;
   payment_instructions?: string | null;
+  transfer_proof_url?: string | null;
+  transfer_sender_name?: string | null;
+  transfer_note?: string | null;
+  transfer_submitted_at?: string | null;
 };
 
 function readInvoiceDetailsFallback(): Record<
@@ -112,6 +124,10 @@ function isMissingInvoiceColumnError(
     msg.includes("discount_amount") ||
     msg.includes("tax_percent") ||
     msg.includes("payment_instructions") ||
+    msg.includes("transfer_proof_url") ||
+    msg.includes("transfer_sender_name") ||
+    msg.includes("transfer_note") ||
+    msg.includes("transfer_submitted_at") ||
     msg.includes("schema cache")
   );
 }
@@ -169,12 +185,30 @@ function normalizePayment(
       item.payment_instructions !== undefined
         ? item.payment_instructions
         : (fb?.payment_instructions ?? null),
+    transfer_proof_url:
+      item.transfer_proof_url !== undefined
+        ? item.transfer_proof_url
+        : (fb?.transfer_proof_url ?? null),
+    transfer_sender_name:
+      item.transfer_sender_name !== undefined
+        ? item.transfer_sender_name
+        : (fb?.transfer_sender_name ?? null),
+    transfer_note:
+      item.transfer_note !== undefined
+        ? item.transfer_note
+        : (fb?.transfer_note ?? null),
+    transfer_submitted_at:
+      item.transfer_submitted_at !== undefined
+        ? item.transfer_submitted_at
+        : (fb?.transfer_submitted_at ?? null),
   };
 }
 
 type PortalPreviewFallbackEntry = {
   show_preview_in_portal: boolean;
   portal_preview_url: string | null;
+  allow_client_revisions?: boolean;
+  revision_limit?: number;
 };
 
 function readPortalPreviewFallback(): Record<string, PortalPreviewFallbackEntry> {
@@ -205,6 +239,36 @@ function writePortalPreviewFallback(
   }
 }
 
+function readProjectDiscoveryFallback(): Record<string, ProjectDiscoveryBrief> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(
+      LOCAL_PROJECT_DISCOVERY_FALLBACK_KEY
+    );
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, ProjectDiscoveryBrief>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeProjectDiscoveryFallback(
+  next: Record<string, ProjectDiscoveryBrief>
+) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      LOCAL_PROJECT_DISCOVERY_FALLBACK_KEY,
+      JSON.stringify(next)
+    );
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+}
+
 function isMissingPortalPreviewColumnError(
   err: { code?: string; message?: string } | null | undefined
 ): boolean {
@@ -214,6 +278,9 @@ function isMissingPortalPreviewColumnError(
     err.code === "42703" ||
     msg.includes("show_preview_in_portal") ||
     msg.includes("portal_preview_url") ||
+    msg.includes("allow_client_revisions") ||
+    msg.includes("revision_limit") ||
+    msg.includes("discovery_brief") ||
     msg.includes("schema cache")
   );
 }
@@ -298,6 +365,22 @@ export interface CreateFinanceTransactionInput {
   notes?: string;
 }
 
+export interface CreateRevisionInput {
+  project_id: string;
+  title: string;
+  page_section?: string;
+  description: string;
+  reference_url?: string | null;
+  submitted_by_name?: string;
+  status?: ClientRevisionStatus;
+}
+
+export interface CreateAssetRequestInput {
+  project_id: string;
+  title: string;
+  description?: string;
+}
+
 interface WorkspaceContextValue {
   mode: "supabase" | "local";
   isLoading: boolean;
@@ -319,6 +402,8 @@ interface WorkspaceContextValue {
   payments: ProjectPayment[];
   transactions: FinanceTransaction[];
   events: CalendarEvent[];
+  revisions: ClientRevision[];
+  assetRequests: ClientAssetRequest[];
   activities: ActivityLog[];
 
   // Global overlays state
@@ -389,6 +474,23 @@ interface WorkspaceContextValue {
   ) => Promise<void>;
   deleteCalendarEvent: (eventId: string) => Promise<void>;
 
+  createRevision: (input: CreateRevisionInput) => Promise<ClientRevision>;
+  updateRevision: (
+    revisionId: string,
+    patch: Partial<ClientRevision>
+  ) => Promise<void>;
+  deleteRevision: (revisionId: string) => Promise<void>;
+  convertRevisionToTask: (revisionId: string) => Promise<void>;
+
+  createAssetRequest: (
+    input: CreateAssetRequestInput
+  ) => Promise<ClientAssetRequest>;
+  updateAssetRequest: (
+    assetId: string,
+    patch: Partial<ClientAssetRequest>
+  ) => Promise<void>;
+  deleteAssetRequest: (assetId: string) => Promise<void>;
+
   updateProfile: (profileId: string, patch: Partial<Profile>) => Promise<void>;
 
   // Local mode utilities
@@ -421,6 +523,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const eventsTableReadyRef = useRef<boolean>(false);
   const transactionsTableReadyRef = useRef<boolean>(false);
+  const revisionsTableReadyRef = useRef<boolean>(false);
+  const assetsTableReadyRef = useRef<boolean>(false);
   const hasHydratedDataRef = useRef<boolean>(false);
   const authUserIdRef = useRef<string | null>(null);
   const realtimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -490,6 +594,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const normalizeCachedDataset = useCallback(
     (parsed: WorkspaceDataset): WorkspaceDataset => {
       const previewFallback = readPortalPreviewFallback();
+      const discoveryFallback = readProjectDiscoveryFallback();
       const invoiceFallback = readInvoiceDetailsFallback();
       const normalizedProjects = (parsed.projects ?? []).map((p) => ({
         ...p,
@@ -501,6 +606,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           p.portal_preview_url !== undefined
             ? p.portal_preview_url
             : (previewFallback[p.id]?.portal_preview_url ?? null),
+        allow_client_revisions:
+          typeof p.allow_client_revisions === "boolean"
+            ? p.allow_client_revisions
+            : (previewFallback[p.id]?.allow_client_revisions ?? true),
+        revision_limit:
+          typeof p.revision_limit === "number"
+            ? p.revision_limit
+            : (previewFallback[p.id]?.revision_limit ?? 3),
+        discovery_brief:
+          p.discovery_brief !== undefined && p.discovery_brief !== null
+            ? p.discovery_brief
+            : (discoveryFallback[p.id] ?? null),
       }));
 
       return {
@@ -518,6 +635,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           ? parsed.transactions.map((t) => ({ ...t, amount: Number(t.amount) }))
           : [],
         events: Array.isArray(parsed.events) ? parsed.events : [],
+        revisions: Array.isArray(parsed.revisions) ? parsed.revisions : [],
+        assetRequests: Array.isArray(parsed.assetRequests)
+          ? parsed.assetRequests
+          : [],
         activities: Array.isArray(parsed.activities) ? parsed.activities : [],
       };
     },
@@ -657,6 +778,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           activitiesRes,
           eventsRes,
           transactionsRes,
+          revisionsRes,
+          assetRequestsRes,
         ] = await Promise.all([
           supabase.from("profiles").select("*").order("full_name"),
           supabase
@@ -682,6 +805,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             .from("finance_transactions")
             .select("*")
             .order("transaction_date", { ascending: false }),
+          supabase
+            .from("client_revisions")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("client_asset_requests")
+            .select("*")
+            .order("created_at", { ascending: true }),
         ]);
 
         const firstErr =
@@ -751,6 +882,49 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
+        let loadedRevisions: ClientRevision[] = [];
+        if (!revisionsRes.error) {
+          revisionsTableReadyRef.current = true;
+          loadedRevisions = (revisionsRes.data ?? []) as ClientRevision[];
+        } else {
+          revisionsTableReadyRef.current = false;
+          try {
+            const fallbackRaw = window.localStorage.getItem(
+              LOCAL_REVISIONS_FALLBACK_KEY
+            );
+            if (fallbackRaw) {
+              const parsedFallback = JSON.parse(fallbackRaw);
+              if (Array.isArray(parsedFallback)) {
+                loadedRevisions = parsedFallback as ClientRevision[];
+              }
+            }
+          } catch {
+            loadedRevisions = [];
+          }
+        }
+
+        let loadedAssetRequests: ClientAssetRequest[] = [];
+        if (!assetRequestsRes.error) {
+          assetsTableReadyRef.current = true;
+          loadedAssetRequests = (assetRequestsRes.data ??
+            []) as ClientAssetRequest[];
+        } else {
+          assetsTableReadyRef.current = false;
+          try {
+            const fallbackRaw = window.localStorage.getItem(
+              LOCAL_ASSETS_FALLBACK_KEY
+            );
+            if (fallbackRaw) {
+              const parsedFallback = JSON.parse(fallbackRaw);
+              if (Array.isArray(parsedFallback)) {
+                loadedAssetRequests = parsedFallback as ClientAssetRequest[];
+              }
+            }
+          } catch {
+            loadedAssetRequests = [];
+          }
+        }
+
         let loadedProfiles = (profilesRes.data ?? []) as Profile[];
 
         // Self-healing profil apabila akun auth belum punya baris di public.profiles
@@ -787,6 +961,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         }
 
         const previewFallback = readPortalPreviewFallback();
+        const discoveryFallback = readProjectDiscoveryFallback();
         const invoiceFallback = readInvoiceDetailsFallback();
         const loadedProjects = ((projectsRes.data ?? []) as Project[]).map(
           (p) => ({
@@ -799,6 +974,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               p.portal_preview_url !== undefined
                 ? p.portal_preview_url
                 : (previewFallback[p.id]?.portal_preview_url ?? null),
+            allow_client_revisions:
+              typeof p.allow_client_revisions === "boolean"
+                ? p.allow_client_revisions
+                : (previewFallback[p.id]?.allow_client_revisions ?? true),
+            revision_limit:
+              typeof p.revision_limit === "number"
+                ? p.revision_limit
+                : (previewFallback[p.id]?.revision_limit ?? 3),
+            discovery_brief:
+              p.discovery_brief !== undefined && p.discovery_brief !== null
+                ? p.discovery_brief
+                : (discoveryFallback[p.id] ?? null),
           })
         );
 
@@ -815,6 +1002,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           ),
           transactions: loadedTransactions,
           events: loadedEvents,
+          revisions: loadedRevisions,
+          assetRequests: loadedAssetRequests,
           activities: (activitiesRes.data ?? []) as ActivityLog[],
         };
 
@@ -928,6 +1117,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "finance_transactions" },
+        scheduleSilentRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "client_revisions" },
+        scheduleSilentRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "client_asset_requests" },
         scheduleSilentRefresh
       )
       .subscribe();
@@ -1064,6 +1263,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         show_payments_in_portal: false,
         show_preview_in_portal: false,
         portal_preview_url: null,
+        allow_client_revisions: true,
+        revision_limit: 3,
         created_at: now,
         updated_at: now,
       };
@@ -1085,6 +1286,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             const {
               show_preview_in_portal: _ignoreShow,
               portal_preview_url: _ignoreUrl,
+              allow_client_revisions: _ignoreRev,
+              revision_limit: _ignoreLimit,
               ...baseProject
             } = project;
             payloadToInsert = { ...baseProject };
@@ -1130,7 +1333,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       if (
         patch.show_preview_in_portal !== undefined ||
-        patch.portal_preview_url !== undefined
+        patch.portal_preview_url !== undefined ||
+        patch.allow_client_revisions !== undefined ||
+        patch.revision_limit !== undefined
       ) {
         const fallback = readPortalPreviewFallback();
         const existing = dataset.projects.find((p) => p.id === projectId);
@@ -1146,8 +1351,28 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               : (fallback[projectId]?.portal_preview_url ??
                 existing?.portal_preview_url ??
                 null),
+          allow_client_revisions:
+            patch.allow_client_revisions ??
+            fallback[projectId]?.allow_client_revisions ??
+            existing?.allow_client_revisions ??
+            true,
+          revision_limit:
+            patch.revision_limit ??
+            fallback[projectId]?.revision_limit ??
+            existing?.revision_limit ??
+            3,
         };
         writePortalPreviewFallback(fallback);
+      }
+
+      if (patch.discovery_brief !== undefined) {
+        const discoveryFallback = readProjectDiscoveryFallback();
+        if (patch.discovery_brief) {
+          discoveryFallback[projectId] = patch.discovery_brief;
+        } else {
+          delete discoveryFallback[projectId];
+        }
+        writeProjectDiscoveryFallback(discoveryFallback);
       }
 
       mutateDataset((prev) => ({
@@ -1169,6 +1394,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             const {
               show_preview_in_portal: _ignoreShow,
               portal_preview_url: _ignoreUrl,
+              allow_client_revisions: _ignoreRev,
+              revision_limit: _ignoreLimit,
+              discovery_brief: _ignoreDiscovery,
               ...basePatch
             } = patch;
             if (Object.keys(basePatch).length > 0) {
@@ -1207,6 +1435,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           links: prev.links.filter((l) => l.project_id !== projectId),
           payments: prev.payments.filter((pay) => pay.project_id !== projectId),
           events: prev.events.filter((ev) => ev.project_id !== projectId),
+          revisions: prev.revisions.filter((r) => r.project_id !== projectId),
+          assetRequests: prev.assetRequests.filter(
+            (a) => a.project_id !== projectId
+          ),
           transactions: prev.transactions.map((trx) =>
             trx.project_id === projectId ? { ...trx, project_id: null } : trx
           ),
@@ -1767,6 +1999,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               discount_amount: _disc,
               tax_percent: _tax,
               payment_instructions: _instr,
+              transfer_proof_url: _proof,
+              transfer_sender_name: _sender,
+              transfer_note: _tnote,
+              transfer_submitted_at: _tsub,
               ...basePayment
             } = payment;
             await supabase.from("project_payments").insert(basePayment);
@@ -1808,7 +2044,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         patch.line_items !== undefined ||
         patch.discount_amount !== undefined ||
         patch.tax_percent !== undefined ||
-        patch.payment_instructions !== undefined
+        patch.payment_instructions !== undefined ||
+        patch.transfer_proof_url !== undefined ||
+        patch.transfer_sender_name !== undefined ||
+        patch.transfer_note !== undefined ||
+        patch.transfer_submitted_at !== undefined
       ) {
         const fallback = readInvoiceDetailsFallback();
         fallback[paymentId] = {
@@ -1840,6 +2080,30 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               : (fallback[paymentId]?.payment_instructions ??
                 existing?.payment_instructions ??
                 null),
+          transfer_proof_url:
+            patch.transfer_proof_url !== undefined
+              ? patch.transfer_proof_url
+              : (fallback[paymentId]?.transfer_proof_url ??
+                existing?.transfer_proof_url ??
+                null),
+          transfer_sender_name:
+            patch.transfer_sender_name !== undefined
+              ? patch.transfer_sender_name
+              : (fallback[paymentId]?.transfer_sender_name ??
+                existing?.transfer_sender_name ??
+                null),
+          transfer_note:
+            patch.transfer_note !== undefined
+              ? patch.transfer_note
+              : (fallback[paymentId]?.transfer_note ??
+                existing?.transfer_note ??
+                null),
+          transfer_submitted_at:
+            patch.transfer_submitted_at !== undefined
+              ? patch.transfer_submitted_at
+              : (fallback[paymentId]?.transfer_submitted_at ??
+                existing?.transfer_submitted_at ??
+                null),
         };
         writeInvoiceDetailsFallback(fallback);
       }
@@ -1865,6 +2129,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               discount_amount: _disc,
               tax_percent: _tax,
               payment_instructions: _instr,
+              transfer_proof_url: _proof,
+              transfer_sender_name: _sender,
+              transfer_note: _tnote,
+              transfer_submitted_at: _tsub,
               ...basePatch
             } = computedPatch;
             if (Object.keys(basePatch).length > 0) {
@@ -2203,6 +2471,286 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [mode, mutateDataset, persistFallbackTransactions]
   );
 
+  const persistFallbackRevisions = useCallback(
+    (nextRevisions: ClientRevision[]) => {
+      if (typeof window === "undefined") return;
+      try {
+        window.localStorage.setItem(
+          LOCAL_REVISIONS_FALLBACK_KEY,
+          JSON.stringify(nextRevisions)
+        );
+      } catch {
+        // Abaikan jika storage penuh
+      }
+    },
+    []
+  );
+
+  const createRevision = useCallback(
+    async (input: CreateRevisionInput): Promise<ClientRevision> => {
+      const now = new Date().toISOString();
+      const revision: ClientRevision = {
+        id: generateId(),
+        project_id: input.project_id,
+        task_id: null,
+        title: input.title.trim(),
+        page_section: input.page_section?.trim() || null,
+        description: input.description.trim(),
+        reference_url: input.reference_url?.trim() || null,
+        status: input.status || "open",
+        admin_note: null,
+        submitted_by_name: input.submitted_by_name?.trim() || null,
+        created_at: now,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextRevisions = [revision, ...prev.revisions];
+        if (mode === "supabase" && !revisionsTableReadyRef.current) {
+          persistFallbackRevisions(nextRevisions);
+        }
+        return {
+          ...prev,
+          revisions: nextRevisions,
+        };
+      });
+
+      if (mode === "supabase" && revisionsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          const { error: insertErr } = await supabase
+            .from("client_revisions")
+            .insert(revision);
+          if (insertErr) {
+            reportSupabaseError("Gagal menyimpan revisi client", insertErr);
+          }
+        }
+      }
+
+      await logActivity(
+        input.project_id,
+        "project",
+        input.project_id,
+        `Mencatat permintaan revisi "${revision.title}"`
+      );
+      return revision;
+    },
+    [logActivity, mode, mutateDataset, persistFallbackRevisions, reportSupabaseError]
+  );
+
+  const updateRevision = useCallback(
+    async (revisionId: string, patch: Partial<ClientRevision>) => {
+      const now = new Date().toISOString();
+      const computedPatch: Partial<ClientRevision> = {
+        ...patch,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextRevisions = prev.revisions.map((r) =>
+          r.id === revisionId ? { ...r, ...computedPatch } : r
+        );
+        if (mode === "supabase" && !revisionsTableReadyRef.current) {
+          persistFallbackRevisions(nextRevisions);
+        }
+        return {
+          ...prev,
+          revisions: nextRevisions,
+        };
+      });
+
+      if (mode === "supabase" && revisionsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          const { error: updateErr } = await supabase
+            .from("client_revisions")
+            .update(computedPatch)
+            .eq("id", revisionId);
+          if (updateErr) {
+            reportSupabaseError("Gagal memperbarui revisi", updateErr);
+          }
+        }
+      }
+    },
+    [mode, mutateDataset, persistFallbackRevisions, reportSupabaseError]
+  );
+
+  const deleteRevision = useCallback(
+    async (revisionId: string) => {
+      mutateDataset((prev) => {
+        const nextRevisions = prev.revisions.filter((r) => r.id !== revisionId);
+        if (mode === "supabase" && !revisionsTableReadyRef.current) {
+          persistFallbackRevisions(nextRevisions);
+        }
+        return {
+          ...prev,
+          revisions: nextRevisions,
+        };
+      });
+
+      if (mode === "supabase" && revisionsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase.from("client_revisions").delete().eq("id", revisionId);
+        }
+      }
+    },
+    [mode, mutateDataset, persistFallbackRevisions]
+  );
+
+  const convertRevisionToTask = useCallback(
+    async (revisionId: string) => {
+      const rev = dataset.revisions.find((r) => r.id === revisionId);
+      if (!rev || rev.task_id) return;
+
+      const createdTask = await createTask({
+        project_id: rev.project_id,
+        title: `[Revisi] ${rev.title}`,
+        description: [
+          rev.page_section ? `Bagian: ${rev.page_section}` : null,
+          rev.description,
+          rev.reference_url ? `Referensi: ${rev.reference_url}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+        status: "todo",
+        priority: "high",
+        tags: ["Revisi"],
+        effort_points: 2,
+        due_date: null,
+        is_client_visible: true,
+      });
+
+      await updateRevision(revisionId, {
+        task_id: createdTask.id,
+        status: "in_progress",
+      });
+    },
+    [createTask, dataset.revisions, updateRevision]
+  );
+
+  const persistFallbackAssets = useCallback(
+    (nextAssets: ClientAssetRequest[]) => {
+      if (typeof window === "undefined") return;
+      try {
+        window.localStorage.setItem(
+          LOCAL_ASSETS_FALLBACK_KEY,
+          JSON.stringify(nextAssets)
+        );
+      } catch {
+        // Abaikan jika storage penuh
+      }
+    },
+    []
+  );
+
+  const createAssetRequest = useCallback(
+    async (input: CreateAssetRequestInput): Promise<ClientAssetRequest> => {
+      const now = new Date().toISOString();
+      const asset: ClientAssetRequest = {
+        id: generateId(),
+        project_id: input.project_id,
+        title: input.title.trim(),
+        description: input.description?.trim() || null,
+        status: "waiting_client",
+        client_link: null,
+        client_notes: null,
+        submitted_at: null,
+        created_at: now,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextAssets = [...prev.assetRequests, asset];
+        if (mode === "supabase" && !assetsTableReadyRef.current) {
+          persistFallbackAssets(nextAssets);
+        }
+        return {
+          ...prev,
+          assetRequests: nextAssets,
+        };
+      });
+
+      if (mode === "supabase" && assetsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          const { error: insertErr } = await supabase
+            .from("client_asset_requests")
+            .insert(asset);
+          if (insertErr) {
+            reportSupabaseError("Gagal menambah kebutuhan materi", insertErr);
+          }
+        }
+      }
+
+      return asset;
+    },
+    [mode, mutateDataset, persistFallbackAssets, reportSupabaseError]
+  );
+
+  const updateAssetRequest = useCallback(
+    async (assetId: string, patch: Partial<ClientAssetRequest>) => {
+      const now = new Date().toISOString();
+      const computedPatch: Partial<ClientAssetRequest> = {
+        ...patch,
+        updated_at: now,
+      };
+
+      mutateDataset((prev) => {
+        const nextAssets = prev.assetRequests.map((a) =>
+          a.id === assetId ? { ...a, ...computedPatch } : a
+        );
+        if (mode === "supabase" && !assetsTableReadyRef.current) {
+          persistFallbackAssets(nextAssets);
+        }
+        return {
+          ...prev,
+          assetRequests: nextAssets,
+        };
+      });
+
+      if (mode === "supabase" && assetsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          const { error: updateErr } = await supabase
+            .from("client_asset_requests")
+            .update(computedPatch)
+            .eq("id", assetId);
+          if (updateErr) {
+            reportSupabaseError("Gagal memperbarui materi client", updateErr);
+          }
+        }
+      }
+    },
+    [mode, mutateDataset, persistFallbackAssets, reportSupabaseError]
+  );
+
+  const deleteAssetRequest = useCallback(
+    async (assetId: string) => {
+      mutateDataset((prev) => {
+        const nextAssets = prev.assetRequests.filter((a) => a.id !== assetId);
+        if (mode === "supabase" && !assetsTableReadyRef.current) {
+          persistFallbackAssets(nextAssets);
+        }
+        return {
+          ...prev,
+          assetRequests: nextAssets,
+        };
+      });
+
+      if (mode === "supabase" && assetsTableReadyRef.current) {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase
+            .from("client_asset_requests")
+            .delete()
+            .eq("id", assetId);
+        }
+      }
+    },
+    [mode, mutateDataset, persistFallbackAssets]
+  );
+
   const updateProfile = useCallback(
     async (profileId: string, patch: Partial<Profile>) => {
       const now = new Date().toISOString();
@@ -2256,6 +2804,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     payments: dataset.payments,
     transactions: dataset.transactions,
     events: dataset.events,
+    revisions: dataset.revisions,
+    assetRequests: dataset.assetRequests,
     activities: dataset.activities,
 
     spotlightOpen,
@@ -2311,6 +2861,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     createCalendarEvent,
     updateCalendarEvent,
     deleteCalendarEvent,
+
+    createRevision,
+    updateRevision,
+    deleteRevision,
+    convertRevisionToTask,
+
+    createAssetRequest,
+    updateAssetRequest,
+    deleteAssetRequest,
 
     updateProfile,
 

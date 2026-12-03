@@ -42,6 +42,9 @@ export default function ProjectsPage() {
     projects,
     milestones,
     tasks,
+    payments,
+    revisions,
+    assetRequests,
     openCreateProject,
   } = useWorkspace();
 
@@ -239,6 +242,70 @@ export default function ProjectsPage() {
                       label={`Progres ${project.name}`}
                     />
                   </div>
+
+                  {(() => {
+                    const pendingProofCount = payments.filter(
+                      (p) =>
+                        p.project_id === project.id &&
+                        p.status === "invoiced" &&
+                        Boolean(p.transfer_proof_url)
+                    ).length;
+                    const openRevCount = revisions.filter(
+                      (r) => r.project_id === project.id && r.status === "open"
+                    ).length;
+                    const submittedAssetCount = assetRequests.filter(
+                      (a) =>
+                        a.project_id === project.id && a.status === "submitted"
+                    ).length;
+                    const hasSubmittedDiscovery =
+                      project.discovery_brief?.status === "submitted";
+
+                    if (
+                      pendingProofCount === 0 &&
+                      openRevCount === 0 &&
+                      submittedAssetCount === 0 &&
+                      !hasSubmittedDiscovery
+                    ) {
+                      return null;
+                    }
+
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {pendingProofCount > 0 && (
+                          <Link
+                            href={`/projects/${project.slug}?tab=payments`}
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition-colors"
+                          >
+                            {pendingProofCount} Bukti Transfer
+                          </Link>
+                        )}
+                        {openRevCount > 0 && (
+                          <Link
+                            href={`/projects/${project.slug}?tab=client_hub`}
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/60 transition-colors"
+                          >
+                            {openRevCount} Revisi Baru
+                          </Link>
+                        )}
+                        {submittedAssetCount > 0 && (
+                          <Link
+                            href={`/projects/${project.slug}?tab=client_hub`}
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60 transition-colors"
+                          >
+                            {submittedAssetCount} Materi Dikirim
+                          </Link>
+                        )}
+                        {hasSubmittedDiscovery && (
+                          <Link
+                            href={`/projects/${project.slug}?tab=discovery`}
+                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 dark:hover:bg-purple-900/60 transition-colors"
+                          >
+                            Konsep Dikirim
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-3 border-t border-black/5 dark:border-white/10">

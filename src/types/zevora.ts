@@ -40,6 +40,14 @@ export type LinkCategory =
 
 export type PaymentStatus = "unpaid" | "invoiced" | "paid";
 
+export type ClientRevisionStatus =
+  | "open"
+  | "in_progress"
+  | "resolved"
+  | "declined";
+
+export type ClientAssetStatus = "waiting_client" | "submitted" | "approved";
+
 export type FinanceTransactionType = "income" | "expense";
 
 export type FinanceCategory =
@@ -79,6 +87,51 @@ export interface Profile {
   updated_at: string;
 }
 
+export type DiscoveryBriefStatus = "draft" | "submitted" | "approved";
+
+export type DiscoveryColorRole =
+  | "primary"
+  | "secondary"
+  | "accent"
+  | "background"
+  | "text";
+
+export interface DiscoveryColorSwatch {
+  id: string;
+  name: string;
+  hex: string;
+  role: DiscoveryColorRole;
+}
+
+export interface DiscoveryReferenceSite {
+  id: string;
+  url: string;
+  note: string;
+}
+
+export interface ProjectDiscoveryBrief {
+  status: DiscoveryBriefStatus;
+  business_overview: string;
+  target_audience: string;
+  website_goals: string[];
+  key_usp: string;
+  design_styles: string[];
+  brand_tone: string;
+  color_palette: DiscoveryColorSwatch[];
+  typography_preference: string;
+  pages_sitemap: string[];
+  must_have_features: string[];
+  reference_sites: DiscoveryReferenceSite[];
+  competitors: string;
+  moodboard_url: string | null;
+  avoid_notes: string;
+  additional_notes: string;
+  submitted_by_name: string | null;
+  submitted_at: string | null;
+  updated_at: string | null;
+  team_direction_notes?: string;
+}
+
 export interface Project {
   id: string;
   slug: string;
@@ -94,6 +147,9 @@ export interface Project {
   show_payments_in_portal: boolean;
   show_preview_in_portal: boolean;
   portal_preview_url: string | null;
+  allow_client_revisions?: boolean;
+  revision_limit?: number;
+  discovery_brief?: ProjectDiscoveryBrief | null;
   created_at: string;
   updated_at: string;
 }
@@ -182,6 +238,38 @@ export interface ProjectPayment {
   discount_amount?: number;
   tax_percent?: number;
   payment_instructions?: string | null;
+  transfer_proof_url?: string | null;
+  transfer_sender_name?: string | null;
+  transfer_note?: string | null;
+  transfer_submitted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClientRevision {
+  id: string;
+  project_id: string;
+  task_id: string | null;
+  title: string;
+  page_section: string | null;
+  description: string;
+  reference_url: string | null;
+  status: ClientRevisionStatus;
+  admin_note: string | null;
+  submitted_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClientAssetRequest {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string | null;
+  status: ClientAssetStatus;
+  client_link: string | null;
+  client_notes: string | null;
+  submitted_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -240,6 +328,8 @@ export interface WorkspaceDataset {
   payments: ProjectPayment[];
   transactions: FinanceTransaction[];
   events: CalendarEvent[];
+  revisions: ClientRevision[];
+  assetRequests: ClientAssetRequest[];
   activities: ActivityLog[];
 }
 
@@ -532,5 +622,52 @@ export const FINANCE_CATEGORY_MAP: Record<
     barClass: "bg-zinc-400 dark:bg-zinc-500",
     badgeClass:
       "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  },
+};
+
+export const CLIENT_REVISION_STATUS_MAP: Record<
+  ClientRevisionStatus,
+  { label: string; badgeClass: string }
+> = {
+  open: {
+    label: "Baru Masuk",
+    badgeClass:
+      "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+  },
+  in_progress: {
+    label: "Sedang Dikerjakan",
+    badgeClass:
+      "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300",
+  },
+  resolved: {
+    label: "Selesai",
+    badgeClass:
+      "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+  },
+  declined: {
+    label: "Di Luar Scope",
+    badgeClass:
+      "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  },
+};
+
+export const CLIENT_ASSET_STATUS_MAP: Record<
+  ClientAssetStatus,
+  { label: string; badgeClass: string }
+> = {
+  waiting_client: {
+    label: "Menunggu Client",
+    badgeClass:
+      "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+  },
+  submitted: {
+    label: "Dikirim Client",
+    badgeClass:
+      "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300",
+  },
+  approved: {
+    label: "Diterima",
+    badgeClass:
+      "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
   },
 };

@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CustomDatePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { SpringButton } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/context/workspace-context";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
@@ -187,21 +189,20 @@ export function CreateTaskSheet() {
               >
                 Proyek Client
               </label>
-              <select
+              <CustomSelect
                 id="task-project"
+                ariaLabel="Proyek Client"
                 value={projectId}
-                onChange={(e) => {
-                  setProjectId(e.target.value);
+                onChange={(val) => {
+                  setProjectId(val);
                   setMilestoneId("");
                 }}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.client_name} ({p.name})
-                  </option>
-                ))}
-              </select>
+                options={projects.map((p) => ({
+                  value: p.id,
+                  label: `${p.client_name} (${p.name})`,
+                }))}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -211,19 +212,20 @@ export function CreateTaskSheet() {
               >
                 Penanggung Jawab
               </label>
-              <select
+              <CustomSelect
                 id="task-assignee"
+                ariaLabel="Penanggung Jawab"
                 value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                <option value="">Belum ditugaskan</option>
-                {profiles.map((founder) => (
-                  <option key={founder.id} value={founder.id}>
-                    {founder.full_name}
-                  </option>
-                ))}
-              </select>
+                onChange={setAssigneeId}
+                options={[
+                  { value: "", label: "Belum ditugaskan" },
+                  ...profiles.map((founder) => ({
+                    value: founder.id,
+                    label: founder.full_name,
+                  })),
+                ]}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
           </div>
 
@@ -235,18 +237,17 @@ export function CreateTaskSheet() {
               >
                 Status
               </label>
-              <select
+              <CustomSelect
                 id="task-status"
+                ariaLabel="Status tugas"
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                {TASK_STATUS_LIST.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setStatus(val as TaskStatus)}
+                options={TASK_STATUS_LIST.map((item) => ({
+                  value: item.value,
+                  label: item.label,
+                }))}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -256,18 +257,19 @@ export function CreateTaskSheet() {
               >
                 Prioritas
               </label>
-              <select
+              <CustomSelect
                 id="task-priority"
+                ariaLabel="Prioritas tugas"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                {(Object.keys(PRIORITY_MAP) as TaskPriority[]).map((key) => (
-                  <option key={key} value={key}>
-                    {PRIORITY_MAP[key].label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setPriority(val as TaskPriority)}
+                options={(Object.keys(PRIORITY_MAP) as TaskPriority[]).map(
+                  (key) => ({
+                    value: key,
+                    label: PRIORITY_MAP[key].label,
+                  })
+                )}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -277,12 +279,10 @@ export function CreateTaskSheet() {
               >
                 Tenggat Waktu
               </label>
-              <input
+              <CustomDatePicker
                 id="task-due"
-                type="date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                onChange={setDueDate}
               />
             </div>
           </div>
@@ -295,19 +295,20 @@ export function CreateTaskSheet() {
               >
                 Milestone (Opsional)
               </label>
-              <select
+              <CustomSelect
                 id="task-milestone"
+                ariaLabel="Milestone (Opsional)"
                 value={milestoneId}
-                onChange={(e) => setMilestoneId(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                <option value="">Tanpa milestone</option>
-                {projectMilestones.map((ms) => (
-                  <option key={ms.id} value={ms.id}>
-                    {ms.title}
-                  </option>
-                ))}
-              </select>
+                onChange={setMilestoneId}
+                options={[
+                  { value: "", label: "Tanpa milestone" },
+                  ...projectMilestones.map((ms) => ({
+                    value: ms.id,
+                    label: ms.title,
+                  })),
+                ]}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
 
             <fieldset className="space-y-1.5">

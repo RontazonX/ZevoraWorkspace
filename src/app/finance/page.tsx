@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Download,
   Pencil,
   Plus,
   Search,
@@ -19,6 +20,10 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "@/context/workspace-context";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { CustomDatePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { useToast } from "@/components/ui/toast";
 import {
   AvatarInitials,
   SegmentedControl,
@@ -102,6 +107,10 @@ export default function FinancePage() {
   } = useWorkspace();
 
   const ledgerRef = useRef<HTMLElement | null>(null);
+  const { showToast } = useToast();
+  const [confirmDeletePayId, setConfirmDeletePayId] = useState<string | null>(
+    null
+  );
 
   // Treasury card slide index (0 = Kas Utama Studio, 1 = Piutang Menunggu Transfer)
   const [cardSlide, setCardSlide] = useState<0 | 1>(0);
@@ -395,6 +404,52 @@ export default function FinancePage() {
       notes: notes.trim() || undefined,
     });
     setTerminModalOpen(false);
+    showToast("Jadwal termin baru ditambahkan");
+  };
+
+  const handleExportLedgerCsv = () => {
+    if (filteredLedgerEntries.length === 0) {
+      showToast("Tidak ada data mutasi untuk diekspor", "info");
+      return;
+    }
+    const escapeCsv = (val: string | number) =>
+      `"${String(val).replace(/"/g, '""')}"`;
+    const headers = [
+      "Ref",
+      "Tipe",
+      "Aktivitas",
+      "Detail",
+      "Nominal",
+      "Mata Uang",
+      "Tanggal",
+      "Status",
+    ];
+    const rows = filteredLedgerEntries.map((row) =>
+      [
+        row.refCode,
+        row.type === "income" ? "Pemasukan" : "Pengeluaran",
+        row.title,
+        row.subtitle,
+        row.amount,
+        row.currency,
+        row.date,
+        row.statusLabel,
+      ]
+        .map(escapeCsv)
+        .join(",")
+    );
+    const csvContent = "\uFEFF" + [headers.map(escapeCsv).join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `zevora-finance-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`${filteredLedgerEntries.length} baris mutasi diekspor ke CSV`);
   };
 
   const handleQuickRecord = async (event: React.FormEvent) => {
@@ -431,6 +486,7 @@ export default function FinancePage() {
       setQuickTitle("");
       setQuickAmount("");
       setQuickMsg("Transaksi berhasil dicatat.");
+      showToast("Transaksi kas berhasil dicatat");
     } catch (err) {
       setQuickErr(
         err instanceof Error ? err.message : "Gagal mencatat transaksi."
@@ -691,7 +747,14 @@ export default function FinancePage() {
           {/* Interactive Dark Studio Treasury Card */}
           <div className="rounded-xl bg-zinc-950 dark:bg-zinc-950 border border-white/10 p-4 text-white space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">
+              <span
+                className={cn(
+                  "inline-flex items-center justify-center h-[24px] px-2.5 rounded-md text-[11px] font-semibold leading-none border",
+                  cardSlide === 0
+                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/25"
+                    : "bg-amber-500/15 text-amber-300 border-amber-400/25"
+                )}
+              >
                 {cardSlide === 0 ? "Kas Aktif" : "Piutang"}
               </span>
               <span className="text-[11px] font-medium text-zinc-400">
@@ -913,60 +976,60 @@ export default function FinancePage() {
                 <label htmlFor="quick-type" className="sr-only">
                   Tipe mutasi
                 </label>
-                <select
+                <CustomSelect
                   id="quick-type"
+                  ariaLabel="Tipe mutasi"
                   value={quickType}
-                  onChange={(e) => {
-                    const nextType = e.target.value as FinanceTransactionType;
+                  onChange={(val) => {
+                    const nextType = val as FinanceTransactionType;
                     setQuickType(nextType);
                     setQuickCategory(
                       nextType === "income" ? "client_payment" : "team_payout"
                     );
                   }}
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-950 dark:text-zinc-50"
-                >
-                  <option value="expense">Pengeluaran</option>
-                  <option value="income">Pemasukan</option>
-                </select>
+                  options={[
+                    { value: "expense", label: "Pengeluaran" },
+                    { value: "income", label: "Pemasukan" },
+                  ]}
+                  className="w-full h-[42px]"
+                />
               </div>
 
               <div>
                 <label htmlFor="quick-cat" className="sr-only">
                   Kategori transaksi
                 </label>
-                <select
+                <CustomSelect
                   id="quick-cat"
+                  ariaLabel="Kategori transaksi"
                   value={quickCategory}
-                  onChange={(e) =>
-                    setQuickCategory(e.target.value as FinanceCategory)
-                  }
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-950 dark:text-zinc-50"
-                >
-                  {quickCategories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {FINANCE_CATEGORY_MAP[cat].label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setQuickCategory(val as FinanceCategory)}
+                  options={quickCategories.map((cat) => ({
+                    value: cat,
+                    label: FINANCE_CATEGORY_MAP[cat].label,
+                  }))}
+                  className="w-full h-[42px]"
+                />
               </div>
 
               <div>
                 <label htmlFor="quick-proj" className="sr-only">
                   Proyek terkait
                 </label>
-                <select
+                <CustomSelect
                   id="quick-proj"
+                  ariaLabel="Proyek terkait"
                   value={quickProjectId}
-                  onChange={(e) => setQuickProjectId(e.target.value)}
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-950 dark:text-zinc-50"
-                >
-                  <option value="">Umum Studio</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.client_name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setQuickProjectId}
+                  options={[
+                    { value: "", label: "Umum Studio" },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: p.client_name,
+                    })),
+                  ]}
+                  className="w-full h-[42px]"
+                />
               </div>
             </div>
 
@@ -981,7 +1044,7 @@ export default function FinancePage() {
                   value={quickTitle}
                   onChange={(e) => setQuickTitle(e.target.value)}
                   placeholder="Keterangan (misal: Fee sprint atau Cloud server)..."
-                  className="w-full min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  className="w-full h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
                 />
               </div>
 
@@ -989,15 +1052,12 @@ export default function FinancePage() {
                 <label htmlFor="quick-amount" className="sr-only">
                   Nominal IDR
                 </label>
-                <input
+                <CurrencyInput
                   id="quick-amount"
-                  type="number"
-                  min={0}
-                  step={10000}
                   value={quickAmount}
-                  onChange={(e) => setQuickAmount(e.target.value)}
-                  placeholder="Nominal (IDR)"
-                  className="w-full min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  onValueChange={setQuickAmount}
+                  placeholder="0"
+                  className="h-[42px]"
                 />
               </div>
             </div>
@@ -1078,45 +1138,63 @@ export default function FinancePage() {
                     value={ledgerSearch}
                     onChange={(e) => setLedgerSearch(e.target.value)}
                     placeholder="Cari transaksi atau ref..."
-                    className="w-full min-h-[38px] pl-9 pr-3 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                    className="w-full h-[38px] pl-9 pr-3 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
                   />
                 </div>
 
                 <label htmlFor="ledger-type-filter" className="sr-only">
                   Filter tipe mutasi
                 </label>
-                <select
+                <CustomSelect
                   id="ledger-type-filter"
+                  ariaLabel="Filter tipe mutasi"
                   value={ledgerTypeFilter}
-                  onChange={(e) =>
-                    setLedgerTypeFilter(
-                      e.target.value as "all" | "income" | "expense"
-                    )
+                  onChange={(val) =>
+                    setLedgerTypeFilter(val as "all" | "income" | "expense")
                   }
-                  className="min-h-[38px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-                >
-                  <option value="all">Semua Tipe</option>
-                  <option value="income">Pemasukan</option>
-                  <option value="expense">Pengeluaran</option>
-                </select>
+                  align="right"
+                  options={[
+                    { value: "all", label: "Semua Tipe" },
+                    { value: "income", label: "Pemasukan" },
+                    { value: "expense", label: "Pengeluaran" },
+                  ]}
+                  className="h-[38px] min-w-[136px]"
+                />
 
                 <label htmlFor="ledger-status-filter" className="sr-only">
                   Filter status mutasi
                 </label>
-                <select
+                <CustomSelect
                   id="ledger-status-filter"
+                  ariaLabel="Filter status mutasi"
                   value={ledgerStatusFilter}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setLedgerStatusFilter(
-                      e.target.value as "all" | "completed" | "pending"
+                      val as "all" | "completed" | "pending"
                     )
                   }
-                  className="min-h-[38px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
+                  align="right"
+                  options={[
+                    { value: "all", label: "Semua Status" },
+                    { value: "completed", label: "Selesai / Lunas" },
+                    { value: "pending", label: "Tertunda / Tagihan" },
+                  ]}
+                  className="h-[38px] min-w-[144px]"
+                />
+
+                <SpringButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleExportLedgerCsv}
+                  className="h-[38px] min-h-[38px] px-3"
                 >
-                  <option value="all">Semua Status</option>
-                  <option value="completed">Selesai / Lunas</option>
-                  <option value="pending">Tertunda / Tagihan</option>
-                </select>
+                  <Download
+                    className="w-3.5 h-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  Export CSV
+                </SpringButton>
               </div>
             </div>
 
@@ -1177,7 +1255,7 @@ export default function FinancePage() {
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span
                             className={cn(
-                              "inline-block px-2.5 py-0.5 rounded-md text-[11px] font-medium",
+                              "inline-flex items-center justify-center h-[24px] px-2.5 rounded-md text-[11px] font-medium leading-none",
                               row.statusClass
                             )}
                           >
@@ -1256,19 +1334,21 @@ export default function FinancePage() {
                 <label htmlFor="finance-project-filter" className="sr-only">
                   Filter berdasarkan client
                 </label>
-                <select
+                <CustomSelect
                   id="finance-project-filter"
+                  ariaLabel="Filter berdasarkan client"
                   value={projectFilter}
-                  onChange={(e) => setProjectFilter(e.target.value)}
-                  className="min-h-[40px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-                >
-                  <option value="all">Semua Client</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.client_name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setProjectFilter}
+                  align="right"
+                  options={[
+                    { value: "all", label: "Semua Client" },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: p.client_name,
+                    })),
+                  ]}
+                  className="h-[38px] min-w-[160px]"
+                />
               </div>
             </SurfaceCard>
 
@@ -1323,7 +1403,7 @@ export default function FinancePage() {
                             )}
                             <span
                               className={cn(
-                                "px-2.5 py-0.5 rounded-md text-[11px] font-medium",
+                                "inline-flex items-center justify-center h-[24px] px-2.5 rounded-md text-[11px] font-medium leading-none",
                                 PAYMENT_STATUS_MAP[pay.status].badgeClass
                               )}
                             >
@@ -1352,35 +1432,64 @@ export default function FinancePage() {
                             >
                               Status termin {pay.label}
                             </label>
-                            <select
+                            <CustomSelect
                               id={`fin-status-${pay.id}`}
+                              ariaLabel={`Status termin ${pay.label}`}
                               value={pay.status}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 void updatePayment(pay.id, {
-                                  status: e.target.value as PaymentStatus,
+                                  status: val as PaymentStatus,
                                 })
                               }
-                              className="min-h-[38px] px-3 rounded-lg text-xs font-medium bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-zinc-900 dark:text-zinc-100"
-                            >
-                              <option value="unpaid">Belum Ditagih</option>
-                              <option value="invoiced">Menunggu Transfer</option>
-                              <option value="paid">Lunas</option>
-                            </select>
+                              align="right"
+                              options={[
+                                { value: "unpaid", label: "Belum Ditagih" },
+                                {
+                                  value: "invoiced",
+                                  label: "Menunggu Transfer",
+                                },
+                                { value: "paid", label: "Lunas" },
+                              ]}
+                              className="h-[38px] min-w-[152px]"
+                            />
 
-                            <motion.button
-                              type="button"
-                              aria-label={`Hapus termin ${pay.label}`}
-                              whileTap={TAP_TACTILE}
-                              transition={SPRING_SNAPPY}
-                              onClick={() => void deletePayment(pay.id)}
-                              className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
-                            >
-                              <Trash2
-                                className="w-4 h-4"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                            </motion.button>
+                            {confirmDeletePayId === pay.id ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeletePayId(null)}
+                                  className="h-[34px] px-2 rounded-lg text-xs font-medium text-zinc-600 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/10"
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await deletePayment(pay.id);
+                                    setConfirmDeletePayId(null);
+                                    showToast("Termin berhasil dihapus");
+                                  }}
+                                  className="h-[34px] px-2.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700"
+                                >
+                                  Hapus
+                                </button>
+                              </div>
+                            ) : (
+                              <motion.button
+                                type="button"
+                                aria-label={`Hapus termin ${pay.label}`}
+                                whileTap={TAP_TACTILE}
+                                transition={SPRING_SNAPPY}
+                                onClick={() => setConfirmDeletePayId(pay.id)}
+                                className="h-[38px] w-[38px] inline-flex items-center justify-center rounded-lg text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
+                              >
+                                <Trash2
+                                  className="w-4 h-4"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              </motion.button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1433,18 +1542,17 @@ export default function FinancePage() {
               >
                 Proyek Client
               </label>
-              <select
+              <CustomSelect
                 id="modal-pay-project"
+                ariaLabel="Proyek Client"
                 value={formProjectId}
-                onChange={(e) => setFormProjectId(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.client_name} ({p.name})
-                  </option>
-                ))}
-              </select>
+                onChange={setFormProjectId}
+                options={projects.map((p) => ({
+                  value: p.id,
+                  label: `${p.client_name} (${p.name})`,
+                }))}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -1473,16 +1581,13 @@ export default function FinancePage() {
                 >
                   Nominal (IDR)
                 </label>
-                <input
+                <CurrencyInput
                   id="modal-pay-amount"
-                  type="number"
-                  min={0}
-                  step={50000}
                   required
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="5000000"
-                  className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  onValueChange={setAmount}
+                  placeholder="5.000.000"
+                  className="h-[44px]"
                 />
               </div>
 
@@ -1493,16 +1598,18 @@ export default function FinancePage() {
                 >
                   Status
                 </label>
-                <select
+                <CustomSelect
                   id="modal-pay-status"
+                  ariaLabel="Status termin"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as PaymentStatus)}
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-                >
-                  <option value="unpaid">Belum Ditagih</option>
-                  <option value="invoiced">Menunggu Transfer</option>
-                  <option value="paid">Lunas</option>
-                </select>
+                  onChange={(val) => setStatus(val as PaymentStatus)}
+                  options={[
+                    { value: "unpaid", label: "Belum Ditagih" },
+                    { value: "invoiced", label: "Menunggu Transfer" },
+                    { value: "paid", label: "Lunas" },
+                  ]}
+                  className="w-full h-[44px] text-sm"
+                />
               </div>
             </div>
 
@@ -1513,12 +1620,10 @@ export default function FinancePage() {
               >
                 Jatuh Tempo
               </label>
-              <input
+              <CustomDatePicker
                 id="modal-pay-due"
-                type="date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                onChange={setDueDate}
               />
             </div>
 

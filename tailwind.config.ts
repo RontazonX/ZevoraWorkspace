@@ -5,6 +5,16 @@ const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
+      borderRadius: {
+        none: "0px",
+        sm: "4px",
+        DEFAULT: "6px",
+        md: "6px",
+        lg: "8px",
+        xl: "12px",
+        "2xl": "14px",
+        full: "9999px",
+      },
       fontFamily: {
         sans: [
           "-apple-system",

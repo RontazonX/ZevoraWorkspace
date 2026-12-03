@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
+  BellRing,
   Calendar,
   CheckCircle2,
   Clock,
@@ -48,6 +49,9 @@ export default function TodayDashboardPage() {
     projects,
     milestones,
     tasks,
+    payments,
+    revisions,
+    assetRequests,
     activities,
     openTaskDetail,
     openCreateTask,
@@ -324,6 +328,164 @@ export default function TodayDashboardPage() {
           )}
         </SurfaceCard>
       </section>
+
+      {/* Inbox Perlu Tindak Lanjut Client */}
+      {(() => {
+        const projectById = new Map(projects.map((p) => [p.id, p]));
+        const followUps: Array<{
+          id: string;
+          slug: string;
+          tab: "payments" | "client_hub" | "discovery";
+          clientName: string;
+          projectName: string;
+          badge: string;
+          badgeClass: string;
+          title: string;
+          meta: string;
+        }> = [];
+
+        for (const pay of payments) {
+          if (pay.status === "invoiced" && pay.transfer_proof_url) {
+            const proj = projectById.get(pay.project_id);
+            if (!proj) continue;
+            followUps.push({
+              id: `pay-${pay.id}`,
+              slug: proj.slug,
+              tab: "payments",
+              clientName: proj.client_name,
+              projectName: proj.name,
+              badge: "Verifikasi Transfer",
+              badgeClass:
+                "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
+              title: pay.label,
+              meta: pay.transfer_sender_name
+                ? `Pengirim: ${pay.transfer_sender_name}`
+                : "Client mengunggah bukti transfer",
+            });
+          }
+        }
+
+        for (const rev of revisions) {
+          if (rev.status === "open") {
+            const proj = projectById.get(rev.project_id);
+            if (!proj) continue;
+            followUps.push({
+              id: `rev-${rev.id}`,
+              slug: proj.slug,
+              tab: "client_hub",
+              clientName: proj.client_name,
+              projectName: proj.name,
+              badge: "Revisi Client",
+              badgeClass:
+                "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+              title: rev.title,
+              meta: rev.page_section || "Catatan revisi dari Client Portal",
+            });
+          }
+        }
+
+        for (const asset of assetRequests) {
+          if (asset.status === "submitted") {
+            const proj = projectById.get(asset.project_id);
+            if (!proj) continue;
+            followUps.push({
+              id: `asset-${asset.id}`,
+              slug: proj.slug,
+              tab: "client_hub",
+              clientName: proj.client_name,
+              projectName: proj.name,
+              badge: "Materi Dikirim",
+              badgeClass:
+                "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+              title: asset.title,
+              meta: "Perlu ditinjau dan disetujui",
+            });
+          }
+        }
+
+        for (const proj of projects) {
+          if (proj.discovery_brief?.status === "submitted") {
+            followUps.push({
+              id: `disc-${proj.id}`,
+              slug: proj.slug,
+              tab: "discovery",
+              clientName: proj.client_name,
+              projectName: proj.name,
+              badge: "Konsep Dikirim",
+              badgeClass:
+                "bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300",
+              title: "Konsep & Discovery Website",
+              meta: "Client menunggu review & konfirmasi arahan",
+            });
+          }
+        }
+
+        return (
+          <SurfaceCard className="p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BellRing
+                  className="w-4 h-4 text-[#0071E3] dark:text-[#0A84FF]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+                  Perlu Tindak Lanjut Client
+                </h2>
+              </div>
+              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
+                {followUps.length} item aktif
+              </span>
+            </div>
+
+            {followUps.length === 0 ? (
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 py-2">
+                Semua bukti transfer, revisi, materi, dan konsep client sudah ditindaklanjuti.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {followUps.slice(0, 6).map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/projects/${item.slug}?tab=${item.tab}`}
+                    className="group p-3.5 rounded-lg bg-black/[0.025] dark:bg-white/[0.035] border border-black/5 dark:border-white/10 hover:border-[#0071E3]/40 dark:hover:border-[#0A84FF]/40 transition-colors flex flex-col justify-between gap-2.5"
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 truncate">
+                          {item.clientName}
+                        </span>
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0",
+                            item.badgeClass
+                          )}
+                        >
+                          {item.badge}
+                        </span>
+                      </div>
+                      <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 group-hover:text-[#0071E3] dark:group-hover:text-[#0A84FF] truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                        {item.meta}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0071E3] dark:text-[#0A84FF]">
+                      Tindak lanjuti
+                      <ArrowRight
+                        className="w-3 h-3"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
+        );
+      })()}
 
       {/* Pulse Tim Zevora (3 Founder) */}
       <section className="space-y-3">

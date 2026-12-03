@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Plus, Search } from "lucide-react";
 import { useWorkspace } from "@/context/workspace-context";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   SpringButton,
   SurfaceCard,
@@ -130,40 +131,44 @@ export default function GlobalTasksPage() {
               <label htmlFor="filter-project" className="sr-only">
                 Filter proyek client
               </label>
-              <select
+              <CustomSelect
                 id="filter-project"
+                ariaLabel="Filter proyek client"
                 value={projectFilter}
-                onChange={(e) => setProjectFilter(e.target.value)}
-                className="w-full min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-              >
-                <option value="all">Semua Client</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.client_name}
-                  </option>
-                ))}
-              </select>
+                onChange={setProjectFilter}
+                options={[
+                  { value: "all", label: "Semua Client" },
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    label: p.client_name,
+                  })),
+                ]}
+                className="w-full h-[42px] min-w-[164px]"
+              />
             </div>
 
             <div>
               <label htmlFor="filter-priority" className="sr-only">
                 Filter prioritas
               </label>
-              <select
+              <CustomSelect
                 id="filter-priority"
+                ariaLabel="Filter prioritas"
                 value={priorityFilter}
-                onChange={(e) =>
-                  setPriorityFilter(e.target.value as "all" | TaskPriority)
+                onChange={(val) =>
+                  setPriorityFilter(val as "all" | TaskPriority)
                 }
-                className="w-full min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-              >
-                <option value="all">Semua Prioritas</option>
-                {(Object.keys(PRIORITY_MAP) as TaskPriority[]).map((key) => (
-                  <option key={key} value={key}>
-                    Prioritas: {PRIORITY_MAP[key].label}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "all", label: "Semua Prioritas" },
+                  ...(Object.keys(PRIORITY_MAP) as TaskPriority[]).map(
+                    (key) => ({
+                      value: key,
+                      label: `Prioritas: ${PRIORITY_MAP[key].label}`,
+                    })
+                  ),
+                ]}
+                className="w-full h-[42px] min-w-[164px]"
+              />
             </div>
           </div>
         </div>
@@ -202,19 +207,17 @@ export default function GlobalTasksPage() {
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <select
-              aria-label="Filter label bidang"
+            <CustomSelect
+              ariaLabel="Filter label bidang"
               value={tagFilter}
-              onChange={(e) => setTagFilter(e.target.value)}
-              className="min-h-[36px] px-3 rounded-lg text-xs font-medium bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-zinc-700 dark:text-zinc-300"
-            >
-              <option value="all">Semua Bidang</option>
-              {COMMON_TAGS.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
-              ))}
-            </select>
+              onChange={setTagFilter}
+              align="right"
+              options={[
+                { value: "all", label: "Semua Bidang" },
+                ...COMMON_TAGS.map((tag) => ({ value: tag, label: tag })),
+              ]}
+              className="h-[36px] min-w-[144px]"
+            />
 
             {hasActiveFilters && (
               <SpringButton size="sm" variant="ghost" onClick={resetFilters}>

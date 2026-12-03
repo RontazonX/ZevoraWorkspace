@@ -10,6 +10,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useWorkspace } from "@/context/workspace-context";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   AvatarInitials,
   SegmentedControl,
@@ -438,27 +439,20 @@ export function TaskBoard({
                     <label className="sr-only" htmlFor={`list-status-${task.id}`}>
                       Ubah status task {task.title}
                     </label>
-                    <select
+                    <CustomSelect
                       id={`list-status-${task.id}`}
+                      ariaLabel={`Ubah status task ${task.title}`}
                       value={task.status}
-                      onChange={(e) =>
-                        void moveTaskStatus(task.id, e.target.value as TaskStatus)
+                      onChange={(val) =>
+                        void moveTaskStatus(task.id, val as TaskStatus)
                       }
-                      className={cn(
-                        "min-h-[38px] px-3 rounded-lg text-xs font-medium border border-black/10 dark:border-white/15",
-                        statusMeta?.badgeClass
-                      )}
-                    >
-                      {TASK_STATUS_LIST.map((opt) => (
-                        <option
-                          key={opt.value}
-                          value={opt.value}
-                          className="bg-white text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50"
-                        >
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      align="right"
+                      options={TASK_STATUS_LIST.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                      className="h-[38px] min-w-[144px]"
+                    />
                   </div>
                 </div>
               );

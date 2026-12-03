@@ -12,6 +12,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CustomDatePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   AvatarInitials,
   SpringButton,
@@ -156,23 +158,24 @@ export function TaskDetailSheet() {
               >
                 Penanggung Jawab
               </label>
-              <select
+              <CustomSelect
                 id="detail-assignee"
+                ariaLabel="Penanggung Jawab"
                 value={task.assignee_id || ""}
-                onChange={(e) =>
+                onChange={(val) =>
                   void updateTask(task.id, {
-                    assignee_id: e.target.value || null,
+                    assignee_id: val || null,
                   })
                 }
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                <option value="">Belum ditugaskan</option>
-                {profiles.map((founder) => (
-                  <option key={founder.id} value={founder.id}>
-                    {founder.full_name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Belum ditugaskan" },
+                  ...profiles.map((founder) => ({
+                    value: founder.id,
+                    label: founder.full_name,
+                  })),
+                ]}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -183,38 +186,38 @@ export function TaskDetailSheet() {
                 Prioritas & Beban
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <select
+                <CustomSelect
                   id="detail-priority"
+                  ariaLabel="Prioritas tugas"
                   value={task.priority}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     void updateTask(task.id, {
-                      priority: e.target.value as TaskPriority,
+                      priority: val as TaskPriority,
                     })
                   }
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-                >
-                  {(Object.keys(PRIORITY_MAP) as TaskPriority[]).map((key) => (
-                    <option key={key} value={key}>
-                      {PRIORITY_MAP[key].label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Bobot effort points"
-                  value={task.effort_points}
-                  onChange={(e) =>
+                  options={(Object.keys(PRIORITY_MAP) as TaskPriority[]).map(
+                    (key) => ({
+                      value: key,
+                      label: PRIORITY_MAP[key].label,
+                    })
+                  )}
+                  className="w-full h-[44px] text-sm"
+                />
+                <CustomSelect
+                  ariaLabel="Bobot effort points"
+                  value={String(task.effort_points)}
+                  onChange={(val) =>
                     void updateTask(task.id, {
-                      effort_points: Number(e.target.value),
+                      effort_points: Number(val),
                     })
                   }
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
-                >
-                  {[1, 2, 3, 5, 8, 13].map((pts) => (
-                    <option key={pts} value={pts}>
-                      {pts} poin
-                    </option>
-                  ))}
-                </select>
+                  align="right"
+                  options={[1, 2, 3, 5, 8, 13].map((pts) => ({
+                    value: String(pts),
+                    label: `${pts} poin`,
+                  }))}
+                  className="w-full h-[44px] text-sm tabular-nums"
+                />
               </div>
             </div>
 
@@ -225,23 +228,24 @@ export function TaskDetailSheet() {
               >
                 Milestone
               </label>
-              <select
+              <CustomSelect
                 id="detail-milestone"
+                ariaLabel="Milestone"
                 value={task.milestone_id || ""}
-                onChange={(e) =>
+                onChange={(val) =>
                   void updateTask(task.id, {
-                    milestone_id: e.target.value || null,
+                    milestone_id: val || null,
                   })
                 }
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-              >
-                <option value="">Tanpa milestone</option>
-                {projectMilestones.map((ms) => (
-                  <option key={ms.id} value={ms.id}>
-                    {ms.title}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Tanpa milestone" },
+                  ...projectMilestones.map((ms) => ({
+                    value: ms.id,
+                    label: ms.title,
+                  })),
+                ]}
+                className="w-full h-[44px] text-sm"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -251,16 +255,14 @@ export function TaskDetailSheet() {
               >
                 Tenggat Waktu
               </label>
-              <input
+              <CustomDatePicker
                 id="detail-due"
-                type="date"
                 value={task.due_date || ""}
-                onChange={(e) =>
+                onChange={(next) =>
                   void updateTask(task.id, {
-                    due_date: e.target.value || null,
+                    due_date: next || null,
                   })
                 }
-                className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
               />
             </div>
           </div>

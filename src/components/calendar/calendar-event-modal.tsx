@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Trash2 } from "lucide-react";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CustomDatePicker, CustomTimePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { SpringButton } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/context/workspace-context";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
@@ -211,19 +213,20 @@ export function CalendarEventModal({
           >
             Proyek Terkait (Opsional)
           </label>
-          <select
+          <CustomSelect
             id="cal-event-project"
+            ariaLabel="Proyek Terkait"
             value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-            className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-          >
-            <option value="">Agenda Umum Studio Zevora</option>
-            {projects.map((proj) => (
-              <option key={proj.id} value={proj.id}>
-                {proj.client_name} ({proj.name})
-              </option>
-            ))}
-          </select>
+            onChange={setProjectId}
+            options={[
+              { value: "", label: "Agenda Umum Studio Zevora" },
+              ...projects.map((proj) => ({
+                value: proj.id,
+                label: `${proj.client_name} (${proj.name})`,
+              })),
+            ]}
+            className="w-full h-[44px] text-sm"
+          />
         </div>
 
         <fieldset className="space-y-2">
@@ -268,19 +271,16 @@ export function CalendarEventModal({
             >
               Tanggal Mulai
             </label>
-            <input
+            <CustomDatePicker
               id="cal-start-date"
-              type="date"
               required
               value={startDate}
-              onChange={(e) => {
-                const next = e.target.value;
+              onChange={(next) => {
                 setStartDate(next);
                 if (!endDate || endDate < next) {
                   setEndDate(next);
                 }
               }}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
             />
           </div>
 
@@ -291,14 +291,12 @@ export function CalendarEventModal({
             >
               Tanggal Selesai
             </label>
-            <input
+            <CustomDatePicker
               id="cal-end-date"
-              type="date"
               required
               min={startDate}
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
+              onChange={setEndDate}
             />
           </div>
         </div>
@@ -311,12 +309,10 @@ export function CalendarEventModal({
             >
               Jam Mulai (Opsional)
             </label>
-            <input
+            <CustomTimePicker
               id="cal-start-time"
-              type="time"
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
+              onChange={setStartTime}
             />
           </div>
 
@@ -327,12 +323,10 @@ export function CalendarEventModal({
             >
               Jam Selesai (Opsional)
             </label>
-            <input
+            <CustomTimePicker
               id="cal-end-time"
-              type="time"
               value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
+              onChange={setEndTime}
             />
           </div>
         </div>

@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Trash2 } from "lucide-react";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { CustomDatePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { SpringButton } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/context/workspace-context";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
@@ -243,16 +246,13 @@ export function FinanceTransactionModal({
             >
               Nominal (IDR)
             </label>
-            <input
+            <CurrencyInput
               id="trx-amount"
-              type="number"
-              min={0}
-              step={10000}
               required
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="500000"
-              className="w-full min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+              onValueChange={setAmount}
+              placeholder="500.000"
+              className="h-[44px]"
             />
           </div>
 
@@ -263,18 +263,17 @@ export function FinanceTransactionModal({
             >
               Kategori
             </label>
-            <select
+            <CustomSelect
               id="trx-category"
+              ariaLabel="Kategori"
               value={category}
-              onChange={(e) => setCategory(e.target.value as FinanceCategory)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-            >
-              {categoryChoices.map((cat) => (
-                <option key={cat} value={cat}>
-                  {FINANCE_CATEGORY_MAP[cat].label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setCategory(val as FinanceCategory)}
+              options={categoryChoices.map((cat) => ({
+                value: cat,
+                label: FINANCE_CATEGORY_MAP[cat].label,
+              }))}
+              className="w-full h-[44px] text-sm"
+            />
           </div>
         </div>
 
@@ -286,13 +285,11 @@ export function FinanceTransactionModal({
             >
               Tanggal Transaksi
             </label>
-            <input
+            <CustomDatePicker
               id="trx-date"
-              type="date"
               required
               value={transactionDate}
-              onChange={(e) => setTransactionDate(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50"
+              onChange={setTransactionDate}
             />
           </div>
 
@@ -303,17 +300,17 @@ export function FinanceTransactionModal({
             >
               Status
             </label>
-            <select
+            <CustomSelect
               id="trx-status"
+              ariaLabel="Status transaksi"
               value={status}
-              onChange={(e) =>
-                setStatus(e.target.value as FinanceTransactionStatus)
-              }
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-            >
-              <option value="completed">Selesai</option>
-              <option value="pending">Tertunda</option>
-            </select>
+              onChange={(val) => setStatus(val as FinanceTransactionStatus)}
+              options={[
+                { value: "completed", label: "Selesai" },
+                { value: "pending", label: "Tertunda" },
+              ]}
+              className="w-full h-[44px] text-sm"
+            />
           </div>
         </div>
 
@@ -325,19 +322,20 @@ export function FinanceTransactionModal({
             >
               Proyek (Opsional)
             </label>
-            <select
+            <CustomSelect
               id="trx-project"
+              ariaLabel="Proyek (Opsional)"
               value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-            >
-              <option value="">Operasional Studio</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.client_name} ({p.name})
-                </option>
-              ))}
-            </select>
+              onChange={setProjectId}
+              options={[
+                { value: "", label: "Operasional Studio" },
+                ...projects.map((p) => ({
+                  value: p.id,
+                  label: `${p.client_name} (${p.name})`,
+                })),
+              ]}
+              className="w-full h-[44px] text-sm"
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -347,19 +345,20 @@ export function FinanceTransactionModal({
             >
               Terkait Founder (Opsional)
             </label>
-            <select
+            <CustomSelect
               id="trx-founder"
+              ariaLabel="Terkait Founder (Opsional)"
               value={founderId}
-              onChange={(e) => setFounderId(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-            >
-              <option value="">Kas Bersama Studio</option>
-              {profiles.map((founder) => (
-                <option key={founder.id} value={founder.id}>
-                  {founder.full_name}
-                </option>
-              ))}
-            </select>
+              onChange={setFounderId}
+              options={[
+                { value: "", label: "Kas Bersama Studio" },
+                ...profiles.map((founder) => ({
+                  value: founder.id,
+                  label: founder.full_name,
+                })),
+              ]}
+              className="w-full h-[44px] text-sm"
+            />
           </div>
         </div>
 

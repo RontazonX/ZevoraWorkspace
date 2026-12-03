@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CustomDatePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { SpringButton } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/context/workspace-context";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
@@ -198,18 +200,17 @@ export function CreateProjectSheet() {
             >
               Fase Saat Ini
             </label>
-            <select
+            <CustomSelect
               id="proj-phase"
+              ariaLabel="Fase Saat Ini"
               value={phase}
-              onChange={(e) => setPhase(e.target.value as ProjectPhase)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-            >
-              {PHASE_OPTIONS.map((key) => (
-                <option key={key} value={key}>
-                  {PHASE_MAP[key].label}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setPhase(val as ProjectPhase)}
+              options={PHASE_OPTIONS.map((key) => ({
+                value: key,
+                label: PHASE_MAP[key].label,
+              }))}
+              className="w-full h-[44px] text-sm"
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -219,12 +220,10 @@ export function CreateProjectSheet() {
             >
               Tanggal Mulai
             </label>
-            <input
+            <CustomDatePicker
               id="proj-start-date"
-              type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+              onChange={setStartDate}
             />
           </div>
 
@@ -235,12 +234,11 @@ export function CreateProjectSheet() {
             >
               Target Selesai
             </label>
-            <input
+            <CustomDatePicker
               id="proj-target-date"
-              type="date"
+              min={startDate || undefined}
               value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+              onChange={setTargetDate}
             />
           </div>
         </div>

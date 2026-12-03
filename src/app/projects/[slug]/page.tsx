@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Check,
+  Compass,
   Copy,
   ExternalLink,
   Globe,
@@ -16,6 +17,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { useWorkspace } from "@/context/workspace-context";
+import { CustomDatePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { useToast } from "@/components/ui/toast";
 import {
   SegmentedControl,
   SpringButton,
@@ -29,6 +33,12 @@ import {
 } from "@/components/ui/state-views";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { ProjectPaymentsTab } from "@/components/finance/project-payments-tab";
+import { ClientHubTab } from "@/components/projects/client-hub-tab";
+import { ProjectDiscoveryTab } from "@/components/projects/project-discovery-tab";
+import {
+  DISCOVERY_STATUS_MAP,
+  isDiscoveryBriefFilled,
+} from "@/lib/discovery-presets";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
 import {
   ACCENT_DOT_MAP,
@@ -45,11 +55,19 @@ import {
   formatShortDate,
 } from "@/lib/utils";
 
-type HubTab = "overview" | "board" | "links" | "payments" | "portal";
+type HubTab =
+  | "overview"
+  | "discovery"
+  | "board"
+  | "links"
+  | "payments"
+  | "client_hub"
+  | "portal";
 
 export default function ProjectHubPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
+  const { showToast } = useToast();
   const {
     isLoading,
     error,
@@ -59,8 +77,12 @@ export default function ProjectHubPage() {
     tasks,
     links,
     payments,
+    revisions,
+    assetRequests,
     openCreateProject,
     openCreateTask,
+    openTaskDetail,
+    createTask,
     updateProject,
     deleteProject,
     regeneratePortalToken,
@@ -72,10 +94,35 @@ export default function ProjectHubPage() {
     createPayment,
     updatePayment,
     deletePayment,
+    updateRevision,
+    deleteRevision,
+    convertRevisionToTask,
+    createAssetRequest,
+    updateAssetRequest,
+    deleteAssetRequest,
   } = useWorkspace();
 
   const [activeTab, setActiveTab] = useState<HubTab>("overview");
   const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    const validTabs: HubTab[] = [
+      "overview",
+      "discovery",
+      "board",
+      "links",
+      "payments",
+      "client_hub",
+      "portal",
+    ];
+    if (tabParam && validTabs.includes(tabParam as HubTab)) {
+      setActiveTab(tabParam as HubTab);
+    }
+  }, []);
+  const [copiedOverviewHex, setCopiedOverviewHex] = useState<string | null>(
+    null
+  );
 
   // Milestone form
   const [msTitle, setMsTitle] = useState("");
@@ -122,6 +169,26 @@ export default function ProjectHubPage() {
     [payments, project]
   );
 
+  const projectRevisions = useMemo(
+    () => (project ? revisions.filter((r) => r.project_id === project.id) : []),
+    [revisions, project]
+  );
+
+  const projectAssets = useMemo(
+    () =>
+      project ? assetRequests.filter((a) => a.project_id === project.id) : [],
+    [assetRequests, project]
+  );
+
+  const pendingClientHubCount = useMemo(
+    () =>
+      projectRevisions.filter(
+        (r) => r.status === "open" || r.status === "in_progress"
+      ).length +
+      projectAssets.filter((a) => a.status === "submitted").length,
+    [projectRevisions, projectAssets]
+  );
+
   if (isLoading) {
     return <LoadingState label="Membuka ruang kerja proyek..." />;
   }
@@ -159,9 +226,10 @@ export default function ProjectHubPage() {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
+      showToast("Tautan berhasil disalin ke clipboard");
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
-      // Abaikan jika browser menolak akses clipboard
+      showToast("Gagal menyalin tautan ke clipboard", "error");
     }
   };
 
@@ -176,6 +244,7 @@ export default function ProjectHubPage() {
     });
     setMsTitle("");
     setMsDue("");
+    showToast("Milestone baru ditambahkan");
   };
 
   const handleAddLink = async (event: React.FormEvent) => {
@@ -194,6 +263,7 @@ export default function ProjectHubPage() {
     setLinkLabel("");
     setLinkUrl("");
     setLinkNotes("");
+    showToast("Tautan disimpan ke vault");
   };
 
   const handleSavePortalPreviewUrl = async (rawUrl?: string) => {
@@ -208,6 +278,7 @@ export default function ProjectHubPage() {
       portal_preview_url: normalized,
     });
     setPreviewSaved(true);
+    showToast("URL preview portal diperbarui");
     setTimeout(() => setPreviewSaved(false), 1800);
   };
 
@@ -249,22 +320,23 @@ export default function ProjectHubPage() {
             <label htmlFor="hub-phase-select" className="sr-only">
               Ubah fase proyek
             </label>
-            <select
+            <CustomSelect
               id="hub-phase-select"
+              ariaLabel="Ubah fase proyek"
               value={project.phase}
-              onChange={(e) =>
+              onChange={(val) =>
                 void updateProject(project.id, {
-                  phase: e.target.value as ProjectPhase,
+                  phase: val as ProjectPhase,
                 })
               }
-              className="min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/15 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
-            >
-              {(Object.keys(PHASE_MAP) as ProjectPhase[]).map((key) => (
-                <option key={key} value={key}>
-                  Fase: {PHASE_MAP[key].label}
-                </option>
-              ))}
-            </select>
+              options={(Object.keys(PHASE_MAP) as ProjectPhase[]).map(
+                (key) => ({
+                  value: key,
+                  label: `Fase: ${PHASE_MAP[key].label}`,
+                })
+              )}
+              className="h-[42px] min-w-[168px] font-semibold bg-white dark:bg-zinc-900"
+            />
 
             <SpringButton
               size="sm"
@@ -300,12 +372,18 @@ export default function ProjectHubPage() {
               label: "Overview & Milestone",
               count: projectMilestones.length,
             },
+            { value: "discovery", label: "Konsep & Discovery" },
             { value: "board", label: "Task Board", count: projectTasks.length },
             { value: "links", label: "Links Vault", count: projectLinks.length },
             {
               value: "payments",
               label: "Termin & Pembayaran",
               count: projectPayments.length,
+            },
+            {
+              value: "client_hub",
+              label: "Revisi & Materi",
+              count: pendingClientHubCount,
             },
             { value: "portal", label: "Client Portal" },
           ]}
@@ -341,6 +419,135 @@ export default function ProjectHubPage() {
                 </p>
               )}
             </SurfaceCard>
+
+            {/* Konsep & Arahan Visual Ringkas */}
+            {(() => {
+              const brief = project.discovery_brief ?? null;
+              const hasBrief = isDiscoveryBriefFilled(brief);
+              const statusMeta = brief
+                ? DISCOVERY_STATUS_MAP[brief.status]
+                : DISCOVERY_STATUS_MAP.draft;
+
+              return (
+                <SurfaceCard className="p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50 flex items-center gap-2">
+                        <Compass
+                          className="w-4 h-4 text-[#0071E3]"
+                          strokeWidth={1.75}
+                        />
+                        Konsep & Arahan Visual
+                      </h2>
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-md text-[11px] font-medium",
+                          statusMeta.badgeClass
+                        )}
+                      >
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                    <SpringButton
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setActiveTab("discovery")}
+                    >
+                      {hasBrief ? "Buka Konsep Lengkap" : "Isi / Lihat Discovery"}
+                    </SpringButton>
+                  </div>
+
+                  {!hasBrief || !brief ? (
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                      Client belum mengisi brief konsep di Client Portal. Bagikan
+                      tautan portal agar client bisa mengisi arahan bisnis, gaya
+                      desain, color palette, sitemap, dan referensi website.
+                    </p>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {brief.business_overview && (
+                        <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 line-clamp-3 leading-relaxed">
+                          {brief.business_overview}
+                        </p>
+                      )}
+
+                      {brief.color_palette.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                            Color Palette (klik untuk copy HEX)
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {brief.color_palette.map((sw) => (
+                              <button
+                                key={sw.id}
+                                type="button"
+                                onClick={() => {
+                                  if (
+                                    typeof navigator !== "undefined" &&
+                                    navigator.clipboard
+                                  ) {
+                                    void navigator.clipboard.writeText(sw.hex);
+                                    setCopiedOverviewHex(sw.hex);
+                                    setTimeout(
+                                      () => setCopiedOverviewHex(null),
+                                      1300
+                                    );
+                                  }
+                                }}
+                                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 hover:border-[#0071E3]/40 transition-colors"
+                              >
+                                <span
+                                  className="w-4 h-4 rounded-md border border-black/10 shrink-0"
+                                  style={{ backgroundColor: sw.hex }}
+                                />
+                                <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                                  {sw.name}
+                                </span>
+                                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                                  {copiedOverviewHex === sw.hex
+                                    ? "Tersalin"
+                                    : sw.hex}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {brief.design_styles.slice(0, 4).map((style) => (
+                          <span
+                            key={style}
+                            className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#0071E3]/10 text-[#0071E3] dark:text-blue-300"
+                          >
+                            {style}
+                          </span>
+                        ))}
+                        {brief.website_goals.slice(0, 3).map((goal) => (
+                          <span
+                            key={goal}
+                            className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
+                          >
+                            {goal}
+                          </span>
+                        ))}
+                        {brief.pages_sitemap.length > 0 && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-black/[0.04] dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300">
+                            {brief.pages_sitemap.length} Halaman
+                          </span>
+                        )}
+                        {brief.reference_sites.length > 0 && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-black/[0.04] dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300">
+                            {brief.reference_sites.length} Referensi
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </SurfaceCard>
+              );
+            })()}
 
             {/* Milestones CRUD */}
             <SurfaceCard className="p-5 sm:p-6 space-y-4">
@@ -391,20 +598,23 @@ export default function ProjectHubPage() {
                             >
                               Status milestone {ms.title}
                             </label>
-                            <select
+                            <CustomSelect
                               id={`ms-status-${ms.id}`}
+                              ariaLabel={`Status milestone ${ms.title}`}
                               value={ms.status}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 void updateMilestone(ms.id, {
-                                  status: e.target.value as MilestoneStatus,
+                                  status: val as MilestoneStatus,
                                 })
                               }
-                              className="min-h-[36px] px-3 rounded-lg text-xs font-medium bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/15 text-zinc-900 dark:text-zinc-100"
-                            >
-                              <option value="upcoming">Akan Datang</option>
-                              <option value="active">Sedang Berjalan</option>
-                              <option value="completed">Selesai</option>
-                            </select>
+                              align="right"
+                              options={[
+                                { value: "upcoming", label: "Akan Datang" },
+                                { value: "active", label: "Sedang Berjalan" },
+                                { value: "completed", label: "Selesai" },
+                              ]}
+                              className="h-[36px] min-w-[140px] bg-white dark:bg-zinc-900"
+                            />
 
                             <motion.button
                               type="button"
@@ -452,13 +662,14 @@ export default function ProjectHubPage() {
                 <label htmlFor="ms-due-input" className="sr-only">
                   Target tanggal milestone
                 </label>
-                <input
-                  id="ms-due-input"
-                  type="date"
-                  value={msDue}
-                  onChange={(e) => setMsDue(e.target.value)}
-                  className="min-h-[44px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-                />
+                <div className="sm:w-44 shrink-0">
+                  <CustomDatePicker
+                    id="ms-due-input"
+                    value={msDue}
+                    onChange={setMsDue}
+                    placeholder="Target tanggal"
+                  />
+                </div>
                 <SpringButton type="submit" variant="primary">
                   Tambah
                 </SpringButton>
@@ -550,6 +761,17 @@ export default function ProjectHubPage() {
             </SurfaceCard>
           </div>
         </div>
+      )}
+
+      {/* TAB: KONSEP & DISCOVERY */}
+      {activeTab === "discovery" && (
+        <ProjectDiscoveryTab
+          project={project}
+          projectTasks={projectTasks}
+          updateProject={updateProject}
+          createTask={createTask}
+          onGoToPortalTab={() => setActiveTab("portal")}
+        />
       )}
 
       {/* TAB 2: TASK BOARD */}
@@ -654,22 +876,19 @@ export default function ProjectHubPage() {
                 >
                   Kategori
                 </label>
-                <select
+                <CustomSelect
                   id="link-cat"
+                  ariaLabel="Kategori tautan"
                   value={linkCategory}
-                  onChange={(e) =>
-                    setLinkCategory(e.target.value as LinkCategory)
-                  }
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-                >
-                  {(Object.keys(LINK_CATEGORY_MAP) as LinkCategory[]).map(
-                    (cat) => (
-                      <option key={cat} value={cat}>
-                        {LINK_CATEGORY_MAP[cat]}
-                      </option>
-                    )
+                  onChange={(val) => setLinkCategory(val as LinkCategory)}
+                  options={(Object.keys(LINK_CATEGORY_MAP) as LinkCategory[]).map(
+                    (cat) => ({
+                      value: cat,
+                      label: LINK_CATEGORY_MAP[cat],
+                    })
                   )}
-                </select>
+                  className="w-full h-[44px] text-sm"
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -744,7 +963,24 @@ export default function ProjectHubPage() {
         />
       )}
 
-      {/* TAB 5: CLIENT PROGRESS PORTAL */}
+      {/* TAB 5: REVISI & KEBUTUHAN MATERI CLIENT */}
+      {activeTab === "client_hub" && (
+        <ClientHubTab
+          project={project}
+          projectRevisions={projectRevisions}
+          projectAssets={projectAssets}
+          updateProject={updateProject}
+          updateRevision={updateRevision}
+          deleteRevision={deleteRevision}
+          convertRevisionToTask={convertRevisionToTask}
+          createAssetRequest={createAssetRequest}
+          updateAssetRequest={updateAssetRequest}
+          deleteAssetRequest={deleteAssetRequest}
+          openTaskDetail={openTaskDetail}
+        />
+      )}
+
+      {/* TAB 6: CLIENT PROGRESS PORTAL */}
       {activeTab === "portal" && (
         <SurfaceCard className="p-6 max-w-2xl space-y-5">
           <div className="flex items-start gap-3">
@@ -911,6 +1147,61 @@ export default function ProjectHubPage() {
                 </p>
               </div>
             )}
+
+            <div className="p-4 rounded-lg bg-black/[0.025] dark:bg-white/[0.035] space-y-3">
+              <label className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                    Izinkan Pengajuan Revisi Client
+                  </p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    Client dapat mengirim permintaan revisi dan menyetujui deliverable di portal.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={project.allow_client_revisions !== false}
+                  onChange={(e) =>
+                    void updateProject(project.id, {
+                      allow_client_revisions: e.target.checked,
+                    })
+                  }
+                  className="w-5 h-5 accent-[#0071E3]"
+                />
+              </label>
+
+              {project.allow_client_revisions !== false && (
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/5 dark:border-white/10">
+                  <label
+                    htmlFor="portal-revision-limit"
+                    className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                  >
+                    Kuota Revisi Client (0 = Tanpa Batas)
+                  </label>
+                  <input
+                    id="portal-revision-limit"
+                    type="number"
+                    min={0}
+                    max={99}
+                    value={
+                      typeof project.revision_limit === "number"
+                        ? project.revision_limit
+                        : 3
+                    }
+                    onChange={(e) =>
+                      void updateProject(project.id, {
+                        revision_limit: Math.max(
+                          0,
+                          Number(e.target.value) || 0
+                        ),
+                      })
+                    }
+                    className="w-24 min-h-[38px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs tabular-nums text-zinc-950 dark:text-zinc-50"
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2">

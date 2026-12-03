@@ -6,11 +6,15 @@ import {
   createPortalAdminClient,
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
+import { sanitizeDiscoveryBrief } from "@/lib/discovery-presets";
 import type {
   AccentColor,
+  ClientAssetStatus,
+  ClientRevisionStatus,
   InvoiceLineItem,
   MilestoneStatus,
   PaymentStatus,
+  ProjectDiscoveryBrief,
   ProjectPhase,
   TaskStatus,
 } from "@/types/zevora";
@@ -28,6 +32,9 @@ interface RawProjectRow {
   show_payments_in_portal: boolean;
   show_preview_in_portal?: boolean;
   portal_preview_url?: string | null;
+  allow_client_revisions?: boolean;
+  revision_limit?: number;
+  discovery_brief?: unknown;
   updated_at: string;
 }
 
@@ -46,6 +53,10 @@ interface RawPaymentRow {
   discount_amount?: number | string | null;
   tax_percent?: number | string | null;
   payment_instructions?: string | null;
+  transfer_proof_url?: string | null;
+  transfer_sender_name?: string | null;
+  transfer_note?: string | null;
+  transfer_submitted_at?: string | null;
 }
 
 interface RawPreviewLinkRow {
@@ -56,12 +67,37 @@ interface RawPreviewLinkRow {
   notes: string | null;
 }
 
+interface RawRevisionRow {
+  id: string;
+  title: string;
+  page_section: string | null;
+  description: string;
+  reference_url: string | null;
+  status: string;
+  admin_note: string | null;
+  submitted_by_name: string | null;
+  created_at: string;
+}
+
+interface RawAssetRequestRow {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  client_link: string | null;
+  client_notes: string | null;
+  submitted_at: string | null;
+  created_at: string;
+}
+
 interface RpcPortalResponse {
   project: RawProjectRow;
   milestones?: unknown[];
   tasks?: unknown[];
   payments?: RawPaymentRow[];
   preview_links?: RawPreviewLinkRow[];
+  revisions?: RawRevisionRow[];
+  asset_requests?: RawAssetRequestRow[];
 }
 
 export interface PortalPaymentItem {
@@ -79,6 +115,10 @@ export interface PortalPaymentItem {
   discount_amount?: number;
   tax_percent?: number;
   payment_instructions?: string | null;
+  transfer_proof_url?: string | null;
+  transfer_sender_name?: string | null;
+  transfer_note?: string | null;
+  transfer_submitted_at?: string | null;
 }
 
 export interface PortalPreviewLink {
@@ -87,6 +127,29 @@ export interface PortalPreviewLink {
   label: string;
   url: string;
   notes: string | null;
+}
+
+export interface PortalRevisionItem {
+  id: string;
+  title: string;
+  page_section: string | null;
+  description: string;
+  reference_url: string | null;
+  status: ClientRevisionStatus;
+  admin_note: string | null;
+  submitted_by_name: string | null;
+  created_at: string;
+}
+
+export interface PortalAssetRequestItem {
+  id: string;
+  title: string;
+  description: string | null;
+  status: ClientAssetStatus;
+  client_link: string | null;
+  client_notes: string | null;
+  submitted_at: string | null;
+  created_at: string;
 }
 
 export interface PortalPayload {
@@ -102,6 +165,9 @@ export interface PortalPayload {
     show_payments_in_portal: boolean;
     show_preview_in_portal: boolean;
     portal_preview_url: string | null;
+    allow_client_revisions: boolean;
+    revision_limit: number;
+    discovery_brief: ProjectDiscoveryBrief | null;
     updated_at: string;
   };
   milestones: {
@@ -120,6 +186,8 @@ export interface PortalPayload {
   }[];
   payments: PortalPaymentItem[];
   preview_links: PortalPreviewLink[];
+  revisions: PortalRevisionItem[];
+  asset_requests: PortalAssetRequestItem[];
   preview_mode?: "public" | "admin_session";
 }
 
@@ -127,10 +195,25 @@ export type PortalLookupResult =
   | { status: 200; body: PortalPayload }
   | { status: 404 | 500 | 503; body: { error: string; code: string } };
 
-function sanitizeUrl(url: string | null | undefined): string | null {
+export function sanitizeUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const trimmed = url.trim();
   return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
+export function sanitizeProofUrl(
+  url: string | null | undefined
+): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (
+    /^data:image\/(jpeg|jpg|png|webp);base64,[a-z0-9+/=]+$/i.test(trimmed) &&
+    trimmed.length <= 450_000
+  ) {
+    return trimmed;
+  }
+  return null;
 }
 
 function sanitizeLineItems(raw: unknown): InvoiceLineItem[] {
@@ -157,7 +240,7 @@ function sanitizeLineItems(raw: unknown): InvoiceLineItem[] {
     }));
 }
 
-function isMissingPreviewColumnError(
+function isMissingProjectFeatureColumnError(
   err: { code?: string; message?: string } | null | undefined
 ): boolean {
   if (!err) return false;
@@ -166,11 +249,14 @@ function isMissingPreviewColumnError(
     err.code === "42703" ||
     msg.includes("show_preview_in_portal") ||
     msg.includes("portal_preview_url") ||
+    msg.includes("allow_client_revisions") ||
+    msg.includes("revision_limit") ||
+    msg.includes("discovery_brief") ||
     msg.includes("schema cache")
   );
 }
 
-function isMissingInvoiceColumnError(
+function isMissingPaymentExtraColumnError(
   err: { code?: string; message?: string } | null | undefined
 ): boolean {
   if (!err) return false;
@@ -182,6 +268,10 @@ function isMissingInvoiceColumnError(
     msg.includes("discount_amount") ||
     msg.includes("tax_percent") ||
     msg.includes("payment_instructions") ||
+    msg.includes("transfer_proof_url") ||
+    msg.includes("transfer_sender_name") ||
+    msg.includes("transfer_note") ||
+    msg.includes("transfer_submitted_at") ||
     msg.includes("schema cache")
   );
 }
@@ -208,6 +298,17 @@ function formatPortalResponseBody(
       portal_preview_url: showPreview
         ? sanitizeUrl(raw.project.portal_preview_url)
         : null,
+      allow_client_revisions:
+        typeof raw.project.allow_client_revisions === "boolean"
+          ? raw.project.allow_client_revisions
+          : true,
+      revision_limit:
+        typeof raw.project.revision_limit === "number"
+          ? raw.project.revision_limit
+          : 3,
+      discovery_brief: sanitizeDiscoveryBrief(raw.project.discovery_brief, {
+        includeTeamNotes: false,
+      }),
       updated_at: raw.project.updated_at,
     },
     milestones: Array.isArray(raw.milestones)
@@ -232,6 +333,10 @@ function formatPortalResponseBody(
           discount_amount: Number(item.discount_amount ?? 0) || 0,
           tax_percent: Number(item.tax_percent ?? 0) || 0,
           payment_instructions: item.payment_instructions ?? null,
+          transfer_proof_url: sanitizeProofUrl(item.transfer_proof_url),
+          transfer_sender_name: item.transfer_sender_name ?? null,
+          transfer_note: item.transfer_note ?? null,
+          transfer_submitted_at: item.transfer_submitted_at ?? null,
         }))
       : [],
     preview_links: showPreview
@@ -245,28 +350,52 @@ function formatPortalResponseBody(
           }))
           .filter((item): item is PortalPreviewLink => Boolean(item.url))
       : [],
+    revisions: Array.isArray(raw.revisions)
+      ? raw.revisions.map((r) => ({
+          id: r.id,
+          title: r.title,
+          page_section: r.page_section ?? null,
+          description: r.description,
+          reference_url: sanitizeUrl(r.reference_url),
+          status: r.status as ClientRevisionStatus,
+          admin_note: r.admin_note ?? null,
+          submitted_by_name: r.submitted_by_name ?? null,
+          created_at: r.created_at,
+        }))
+      : [],
+    asset_requests: Array.isArray(raw.asset_requests)
+      ? raw.asset_requests.map((a) => ({
+          id: a.id,
+          title: a.title,
+          description: a.description ?? null,
+          status: a.status as ClientAssetStatus,
+          client_link: sanitizeUrl(a.client_link),
+          client_notes: a.client_notes ?? null,
+          submitted_at: a.submitted_at ?? null,
+          created_at: a.created_at,
+        }))
+      : [],
     preview_mode: previewMode,
   };
 }
 
-async function queryPortalWithClient(
+async function fetchProjectRowByToken(
   client: SupabaseClient,
-  token: string,
-  previewMode: "public" | "admin_session"
-): Promise<PortalLookupResult> {
-  let project: RawProjectRow | null = null;
-  let projErr: { code?: string; message?: string } | null = null;
-
+  token: string
+): Promise<{
+  project: RawProjectRow | null;
+  error: { code?: string; message?: string } | null;
+}> {
   const fullRes = await client
     .from("projects")
     .select(
-      "id, name, client_name, description, accent_color, phase, start_date, target_date, portal_enabled, show_payments_in_portal, show_preview_in_portal, portal_preview_url, updated_at"
+      "id, name, client_name, description, accent_color, phase, start_date, target_date, portal_enabled, show_payments_in_portal, show_preview_in_portal, portal_preview_url, allow_client_revisions, revision_limit, discovery_brief, updated_at"
     )
     .eq("portal_token", token)
     .eq("portal_enabled", true)
     .maybeSingle();
 
-  if (fullRes.error && isMissingPreviewColumnError(fullRes.error)) {
+  if (fullRes.error && isMissingProjectFeatureColumnError(fullRes.error)) {
     const baseRes = await client
       .from("projects")
       .select(
@@ -276,18 +405,33 @@ async function queryPortalWithClient(
       .eq("portal_enabled", true)
       .maybeSingle();
 
-    projErr = baseRes.error;
-    project = baseRes.data
-      ? {
-          ...(baseRes.data as RawProjectRow),
-          show_preview_in_portal: false,
-          portal_preview_url: null,
-        }
-      : null;
-  } else {
-    projErr = fullRes.error;
-    project = fullRes.data as RawProjectRow | null;
+    return {
+      error: baseRes.error,
+      project: baseRes.data
+        ? {
+            ...(baseRes.data as RawProjectRow),
+            show_preview_in_portal: false,
+            portal_preview_url: null,
+            allow_client_revisions: true,
+            revision_limit: 3,
+            discovery_brief: null,
+          }
+        : null,
+    };
   }
+
+  return {
+    error: fullRes.error,
+    project: fullRes.data as RawProjectRow | null,
+  };
+}
+
+async function queryPortalWithClient(
+  client: SupabaseClient,
+  token: string,
+  previewMode: "public" | "admin_session"
+): Promise<PortalLookupResult> {
+  const { project, error: projErr } = await fetchProjectRowByToken(client, token);
 
   if (projErr) {
     return {
@@ -311,62 +455,88 @@ async function queryPortalWithClient(
 
   const showPreview = Boolean(project.show_preview_in_portal);
 
-  const [milestonesRes, tasksRes, paymentsRes, previewLinksRes] =
-    await Promise.all([
-      client
-        .from("milestones")
-        .select("id, title, description, status, due_date, position")
+  const [
+    milestonesRes,
+    tasksRes,
+    paymentsRes,
+    previewLinksRes,
+    revisionsRes,
+    assetsRes,
+  ] = await Promise.all([
+    client
+      .from("milestones")
+      .select("id, title, description, status, due_date, position")
+      .eq("project_id", project.id)
+      .order("position"),
+    client
+      .from("tasks")
+      .select("id, milestone_id, title, status, due_date, position")
+      .eq("project_id", project.id)
+      .eq("is_client_visible", true)
+      .order("position"),
+    (async (): Promise<{ data: RawPaymentRow[]; error: unknown }> => {
+      if (!project.show_payments_in_portal) {
+        return { data: [], error: null };
+      }
+      const fullPayRes = await client
+        .from("project_payments")
+        .select(
+          "id, label, amount, currency, status, due_date, paid_at, invoice_url, notes, invoice_number, line_items, discount_amount, tax_percent, payment_instructions, transfer_proof_url, transfer_sender_name, transfer_note, transfer_submitted_at"
+        )
         .eq("project_id", project.id)
-        .order("position"),
-      client
-        .from("tasks")
-        .select("id, milestone_id, title, status, due_date, position")
-        .eq("project_id", project.id)
-        .eq("is_client_visible", true)
-        .order("position"),
-      (async (): Promise<{ data: RawPaymentRow[]; error: unknown }> => {
-        if (!project.show_payments_in_portal) {
-          return { data: [], error: null };
-        }
-        const fullPayRes = await client
+        .order("created_at");
+
+      if (fullPayRes.error && isMissingPaymentExtraColumnError(fullPayRes.error)) {
+        const basePayRes = await client
           .from("project_payments")
           .select(
-            "id, label, amount, currency, status, due_date, paid_at, invoice_url, notes, invoice_number, line_items, discount_amount, tax_percent, payment_instructions"
+            "id, label, amount, currency, status, due_date, paid_at, invoice_url, notes"
           )
           .eq("project_id", project.id)
           .order("created_at");
-
-        if (fullPayRes.error && isMissingInvoiceColumnError(fullPayRes.error)) {
-          const basePayRes = await client
-            .from("project_payments")
-            .select(
-              "id, label, amount, currency, status, due_date, paid_at, invoice_url, notes"
-            )
-            .eq("project_id", project.id)
-            .order("created_at");
-          return {
-            data: (basePayRes.data ?? []) as RawPaymentRow[],
-            error: basePayRes.error,
-          };
-        }
-
         return {
-          data: (fullPayRes.data ?? []) as RawPaymentRow[],
-          error: fullPayRes.error,
+          data: (basePayRes.data ?? []) as RawPaymentRow[],
+          error: basePayRes.error,
         };
-      })(),
-      showPreview
-        ? client
-            .from("project_links")
-            .select("id, category, label, url, notes")
-            .eq("project_id", project.id)
-            .in("category", ["staging", "production"])
-            .order("created_at", { ascending: false })
-        : Promise.resolve({
-            data: [] as RawPreviewLinkRow[],
-            error: null,
-          }),
-    ]);
+      }
+
+      return {
+        data: (fullPayRes.data ?? []) as RawPaymentRow[],
+        error: fullPayRes.error,
+      };
+    })(),
+    showPreview
+      ? client
+          .from("project_links")
+          .select("id, category, label, url, notes")
+          .eq("project_id", project.id)
+          .in("category", ["staging", "production"])
+          .order("created_at", { ascending: false })
+      : Promise.resolve({
+          data: [] as RawPreviewLinkRow[],
+          error: null,
+        }),
+    (async (): Promise<RawRevisionRow[]> => {
+      const res = await client
+        .from("client_revisions")
+        .select(
+          "id, title, page_section, description, reference_url, status, admin_note, submitted_by_name, created_at"
+        )
+        .eq("project_id", project.id)
+        .order("created_at", { ascending: false });
+      return res.error ? [] : ((res.data ?? []) as RawRevisionRow[]);
+    })(),
+    (async (): Promise<RawAssetRequestRow[]> => {
+      const res = await client
+        .from("client_asset_requests")
+        .select(
+          "id, title, description, status, client_link, client_notes, submitted_at, created_at"
+        )
+        .eq("project_id", project.id)
+        .order("created_at", { ascending: true });
+      return res.error ? [] : ((res.data ?? []) as RawAssetRequestRow[]);
+    })(),
+  ]);
 
   return {
     status: 200,
@@ -377,6 +547,8 @@ async function queryPortalWithClient(
         tasks: tasksRes.data ?? [],
         payments: (paymentsRes.data ?? []) as RawPaymentRow[],
         preview_links: (previewLinksRes.data ?? []) as RawPreviewLinkRow[],
+        revisions: revisionsRes,
+        asset_requests: assetsRes,
       },
       previewMode
     ),
@@ -449,4 +621,56 @@ export async function getPortalPayloadByToken(
       code: "PORTAL_PUBLIC_CONFIG_REQUIRED",
     },
   };
+}
+
+export async function resolvePortalWriteContext(token: string): Promise<
+  | { ok: true; client: SupabaseClient; project: RawProjectRow }
+  | {
+      ok: false;
+      status: 404 | 500 | 503;
+      error: string;
+      code: string;
+    }
+> {
+  let writeClient: SupabaseClient | null = createPortalAdminClient();
+  if (!writeClient) {
+    const serverClient = await createServerSupabaseClient();
+    if (serverClient) {
+      const { data: authData } = await serverClient.auth.getUser();
+      if (authData?.user) {
+        writeClient = serverClient;
+      }
+    }
+  }
+
+  if (!writeClient) {
+    return {
+      ok: false,
+      status: 503,
+      error:
+        "Fitur kirim interaksi dari portal memerlukan SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY di server.",
+      code: "PORTAL_WRITE_UNCONFIGURED",
+    };
+  }
+
+  const { project, error } = await fetchProjectRowByToken(writeClient, token);
+  if (error) {
+    return {
+      ok: false,
+      status: 500,
+      error: error.message || "Gagal memverifikasi portal.",
+      code: "DB_ERROR",
+    };
+  }
+
+  if (!project) {
+    return {
+      ok: false,
+      status: 404,
+      error: "Portal tidak aktif atau tidak ditemukan.",
+      code: "NOT_FOUND",
+    };
+  }
+
+  return { ok: true, client: writeClient, project };
 }

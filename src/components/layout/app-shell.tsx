@@ -7,7 +7,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   CalendarDays,
   CheckSquare,
-  ChevronDown,
   FolderKanban,
   Home,
   LogOut,
@@ -26,6 +25,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspace } from "@/context/workspace-context";
 import { useTheme } from "@/context/theme-context";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   AvatarInitials,
   SpringButton,
@@ -382,32 +382,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               {isExpanded && mode === "local" && profiles.length > 1 && (
-                <div className="relative">
+                <div>
                   <label htmlFor="founder-switcher" className="sr-only">
                     Pilih akun founder aktif
                   </label>
-                  <select
+                  <CustomSelect
                     id="founder-switcher"
+                    ariaLabel="Pilih akun founder aktif"
                     value={activeProfile.id}
-                    onChange={(e) => setActiveProfileId(e.target.value)}
-                    onFocus={() => setFounderSelectFocused(true)}
-                    onBlur={() => setFounderSelectFocused(false)}
-                    className="appearance-none w-full h-9 pl-3.5 pr-9 rounded-lg text-xs font-medium leading-none bg-black/[0.04] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 text-zinc-900 dark:text-zinc-100"
-                  >
-                    {profiles.map((founder) => (
-                      <option
-                        key={founder.id}
-                        value={founder.id}
-                        className="bg-white text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50"
-                      >
-                        Aktif: {getFirstName(founder.full_name)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
+                    onChange={setActiveProfileId}
+                    onOpenChange={setFounderSelectFocused}
+                    options={profiles.map((founder) => ({
+                      value: founder.id,
+                      label: `Aktif: ${getFirstName(founder.full_name)}`,
+                    }))}
+                    className="w-full h-9 bg-black/[0.04] dark:bg-white/[0.06] border-black/5 dark:border-white/10"
                   />
                 </div>
               )}
@@ -804,30 +793,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
 
                 {mode === "local" && profiles.length > 1 && (
-                  <div className="relative">
+                  <div>
                     <label htmlFor="mobile-founder-switcher" className="sr-only">
                       Pilih akun founder aktif
                     </label>
-                    <select
+                    <CustomSelect
                       id="mobile-founder-switcher"
+                      ariaLabel="Pilih akun founder aktif"
                       value={activeProfile.id}
-                      onChange={(e) => setActiveProfileId(e.target.value)}
-                      className="appearance-none w-full h-9 pl-3.5 pr-9 rounded-lg text-xs font-medium leading-none bg-black/[0.04] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 text-zinc-900 dark:text-zinc-100"
-                    >
-                      {profiles.map((founder) => (
-                        <option
-                          key={founder.id}
-                          value={founder.id}
-                          className="bg-white text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50"
-                        >
-                          Aktif: {getFirstName(founder.full_name)}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
+                      onChange={setActiveProfileId}
+                      options={profiles.map((founder) => ({
+                        value: founder.id,
+                        label: `Aktif: ${getFirstName(founder.full_name)}`,
+                      }))}
+                      className="w-full h-9 bg-black/[0.04] dark:bg-white/[0.06] border-black/5 dark:border-white/10"
                     />
                   </div>
                 )}

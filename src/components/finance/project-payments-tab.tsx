@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import type { CreatePaymentInput } from "@/context/workspace-context";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { CustomDatePicker } from "@/components/ui/custom-date-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   SpringButton,
   SpringProgressBar,
@@ -130,6 +133,8 @@ export function ProjectPaymentsTab({
 
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [focusedPaymentId, setFocusedPaymentId] = useState<string | null>(null);
+  const [proofPreviewPayment, setProofPreviewPayment] =
+    useState<ProjectPayment | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedInstructionsHint, setSavedInstructionsHint] = useState("");
 
@@ -592,6 +597,70 @@ export function ProjectPaymentsTab({
                     </div>
                   )}
 
+                  {/* Bukti Transfer dari Client (Jika Dikirim via Portal) */}
+                  {pay.transfer_submitted_at && pay.status !== "paid" && (
+                    <div className="rounded-lg bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 p-3.5 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div className="space-y-0.5">
+                          <p className="font-semibold text-blue-900 dark:text-blue-200">
+                            Bukti Transfer Dikirim Client
+                          </p>
+                          <p className="text-blue-800/80 dark:text-blue-300/80">
+                            Pengirim: {pay.transfer_sender_name || "Client"} ·{" "}
+                            {formatShortDate(pay.transfer_submitted_at)}
+                          </p>
+                        </div>
+
+                        {pay.transfer_proof_url && (
+                          <button
+                            type="button"
+                            onClick={() => setProofPreviewPayment(pay)}
+                            className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-zinc-900 border border-blue-200 dark:border-blue-800 text-[#0071E3] dark:text-[#0A84FF] hover:bg-blue-50"
+                          >
+                            Lihat Bukti Transfer
+                          </button>
+                        )}
+                      </div>
+
+                      {pay.transfer_note && (
+                        <p className="text-zinc-700 dark:text-zinc-300">
+                          Catatan transfer: {pay.transfer_note}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                        <SpringButton
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          onClick={() =>
+                            void updatePayment(pay.id, { status: "paid" })
+                          }
+                          className="min-h-[34px] text-xs"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Verifikasi & Tandai Lunas
+                        </SpringButton>
+                        <SpringButton
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            void updatePayment(pay.id, {
+                              transfer_proof_url: null,
+                              transfer_sender_name: null,
+                              transfer_note: null,
+                              transfer_submitted_at: null,
+                            })
+                          }
+                          className="min-h-[34px] text-xs text-red-600 dark:text-red-400"
+                        >
+                          Tolak / Minta Kirim Ulang
+                        </SpringButton>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Bar Aksi Cepat */}
                   <div className="pt-2.5 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -656,20 +725,23 @@ export function ProjectPaymentsTab({
                       <label htmlFor={`pay-stat-${pay.id}`} className="sr-only">
                         Status pembayaran {pay.label}
                       </label>
-                      <select
+                      <CustomSelect
                         id={`pay-stat-${pay.id}`}
+                        ariaLabel={`Status pembayaran ${pay.label}`}
                         value={pay.status}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           void updatePayment(pay.id, {
-                            status: e.target.value as PaymentStatus,
+                            status: val as PaymentStatus,
                           })
                         }
-                        className="min-h-[34px] px-2.5 rounded-lg text-xs font-medium bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-zinc-900 dark:text-zinc-100"
-                      >
-                        <option value="unpaid">Belum Ditagih</option>
-                        <option value="invoiced">Menunggu Transfer</option>
-                        <option value="paid">Lunas</option>
-                      </select>
+                        align="right"
+                        options={[
+                          { value: "unpaid", label: "Belum Ditagih" },
+                          { value: "invoiced", label: "Menunggu Transfer" },
+                          { value: "paid", label: "Lunas" },
+                        ]}
+                        className="h-[34px] min-w-[148px]"
+                      />
 
                       <motion.button
                         type="button"
@@ -880,22 +952,17 @@ export function ProjectPaymentsTab({
                           />
                         </div>
                         <div className="col-span-8">
-                          <input
-                            type="number"
-                            min={0}
-                            step={50000}
+                          <CurrencyInput
+                            size="sm"
+                            ariaLabel="Harga satuan"
                             value={row.unit_price || ""}
-                            onChange={(e) =>
+                            onValueChange={(digits) =>
                               updateLineItemRow(row.id, {
-                                unit_price: Math.max(
-                                  0,
-                                  Number(e.target.value) || 0
-                                ),
+                                unit_price: Math.max(0, Number(digits) || 0),
                               })
                             }
-                            placeholder="Harga satuan (IDR)"
-                            aria-label="Harga satuan"
-                            className="w-full min-h-[36px] px-2.5 rounded-md bg-black/[0.02] dark:bg-white/[0.04] border border-black/10 dark:border-white/10 text-xs tabular-nums text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                            placeholder="0"
+                            className="bg-black/[0.02] dark:bg-white/[0.04] rounded-md"
                           />
                         </div>
                       </div>
@@ -920,16 +987,13 @@ export function ProjectPaymentsTab({
                 >
                   Nominal Total (IDR) *
                 </label>
-                <input
+                <CurrencyInput
                   id="pay-amount"
-                  type="number"
-                  min={0}
-                  step={50000}
                   required={!hasItemizedRows}
                   value={manualAmount}
-                  onChange={(e) => setManualAmount(e.target.value)}
-                  placeholder="5000000"
-                  className="w-full min-h-[42px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm tabular-nums text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  onValueChange={setManualAmount}
+                  placeholder="5.000.000"
+                  className="h-[42px]"
                 />
               </div>
             )}
@@ -942,15 +1006,13 @@ export function ProjectPaymentsTab({
                 >
                   Diskon (IDR)
                 </label>
-                <input
+                <CurrencyInput
                   id="pay-discount"
-                  type="number"
-                  min={0}
-                  step={50000}
+                  size="sm"
                   value={discountAmount}
-                  onChange={(e) => setDiscountAmount(e.target.value)}
+                  onValueChange={setDiscountAmount}
                   placeholder="0"
-                  className="w-full min-h-[40px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs tabular-nums text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500"
+                  className="h-[40px]"
                 />
               </div>
 
@@ -1009,16 +1071,18 @@ export function ProjectPaymentsTab({
                 >
                   Status
                 </label>
-                <select
+                <CustomSelect
                   id="pay-status"
+                  ariaLabel="Status termin"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as PaymentStatus)}
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
-                >
-                  <option value="unpaid">Belum Ditagih</option>
-                  <option value="invoiced">Menunggu Transfer</option>
-                  <option value="paid">Lunas</option>
-                </select>
+                  onChange={(val) => setStatus(val as PaymentStatus)}
+                  options={[
+                    { value: "unpaid", label: "Belum Ditagih" },
+                    { value: "invoiced", label: "Menunggu Transfer" },
+                    { value: "paid", label: "Lunas" },
+                  ]}
+                  className="w-full h-[42px] text-sm"
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -1028,12 +1092,11 @@ export function ProjectPaymentsTab({
                 >
                   Jatuh Tempo
                 </label>
-                <input
+                <CustomDatePicker
                   id="pay-due"
-                  type="date"
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-sm text-zinc-950 dark:text-zinc-50"
+                  onChange={setDueDate}
+                  className="min-h-[42px]"
                 />
               </div>
             </div>
@@ -1111,6 +1174,87 @@ export function ProjectPaymentsTab({
           </form>
         </SurfaceCard>
       </div>
+
+      {/* Modal Pratinjau Bukti Transfer Client */}
+      <AdaptiveSheet
+        open={Boolean(proofPreviewPayment)}
+        onOpenChange={(open) => {
+          if (!open) setProofPreviewPayment(null);
+        }}
+        title={
+          proofPreviewPayment
+            ? `Bukti Transfer: ${proofPreviewPayment.label}`
+            : "Bukti Transfer"
+        }
+        description={
+          proofPreviewPayment?.transfer_sender_name
+            ? `Dari ${proofPreviewPayment.transfer_sender_name}`
+            : undefined
+        }
+        maxWidthClass="max-w-lg"
+      >
+        {proofPreviewPayment && (
+          <div className="space-y-4">
+            {proofPreviewPayment.transfer_proof_url &&
+            /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(
+              proofPreviewPayment.transfer_proof_url
+            ) ? (
+              <div className="rounded-lg overflow-hidden border border-black/10 dark:border-white/10 bg-zinc-50 dark:bg-zinc-950">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={proofPreviewPayment.transfer_proof_url}
+                  alt={`Bukti transfer ${proofPreviewPayment.label}`}
+                  className="w-full max-h-[60dvh] object-contain"
+                />
+              </div>
+            ) : proofPreviewPayment.transfer_proof_url &&
+              /^https?:\/\//i.test(proofPreviewPayment.transfer_proof_url) ? (
+              <a
+                href={proofPreviewPayment.transfer_proof_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0071E3] hover:underline dark:text-[#0A84FF]"
+              >
+                Buka Tautan Bukti Transfer
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            ) : null}
+
+            {proofPreviewPayment.transfer_note && (
+              <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                Catatan: {proofPreviewPayment.transfer_note}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+              <SpringButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setProofPreviewPayment(null)}
+              >
+                Tutup
+              </SpringButton>
+              {proofPreviewPayment.status !== "paid" && (
+                <SpringButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={async () => {
+                    await updatePayment(proofPreviewPayment.id, {
+                      status: "paid",
+                    });
+                    setProofPreviewPayment(null);
+                  }}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  Verifikasi & Tandai Lunas
+                </SpringButton>
+              )}
+            </div>
+          </div>
+        )}
+      </AdaptiveSheet>
 
       {/* Modal Pratinjau Invoice Putih */}
       <AdaptiveSheet

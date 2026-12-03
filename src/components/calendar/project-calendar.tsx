@@ -17,6 +17,7 @@ import {
   SurfaceCard,
 } from "@/components/ui/motion-primitives";
 import { AdaptiveSheet } from "@/components/ui/adaptive-sheet";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { SPRING_SNAPPY, TAP_TACTILE } from "@/lib/motion";
 import {
   CALENDAR_LEVEL_MAP,
@@ -402,19 +403,21 @@ export function ProjectCalendar() {
           <label htmlFor="calendar-project-filter" className="sr-only">
             Filter proyek client
           </label>
-          <select
+          <CustomSelect
             id="calendar-project-filter"
+            ariaLabel="Filter proyek client"
             value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            className="w-full sm:w-auto min-h-[38px] px-3.5 rounded-lg bg-white dark:bg-zinc-950 border border-black/10 dark:border-white/15 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-          >
-            <option value="all">Semua Proyek</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.client_name} ({p.name})
-              </option>
-            ))}
-          </select>
+            onChange={setProjectFilter}
+            align="right"
+            options={[
+              { value: "all", label: "Semua Proyek" },
+              ...projects.map((p) => ({
+                value: p.id,
+                label: `${p.client_name} (${p.name})`,
+              })),
+            ]}
+            className="w-full sm:w-auto min-w-[172px] h-[38px]"
+          />
         </div>
       </SurfaceCard>
 
